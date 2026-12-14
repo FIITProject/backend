@@ -70,19 +70,19 @@ export function ScoreDial({ value, max, readOnly, onChange }: {
           </filter>
         </defs>
         {TICKS.map((t, i) => (
-          <line key={i} stroke="#D2C6F5" strokeLinecap="round" strokeWidth="2" x1={t.x1.toFixed(1)} x2={t.x2.toFixed(1)} y1={t.y1.toFixed(1)} y2={t.y2.toFixed(1)} />
+          <line key={i} style={{ stroke: 'var(--dial-tick)' }} strokeLinecap="round" strokeWidth="2" x1={t.x1.toFixed(1)} x2={t.x2.toFixed(1)} y1={t.y1.toFixed(1)} y2={t.y2.toFixed(1)} />
         ))}
-        <circle cx="95" cy="95" fill="none" r="76" stroke="#EAE3FF" strokeWidth="14" />
+        <circle cx="95" cy="95" fill="none" r="76" style={{ stroke: 'var(--dial-track)' }} strokeWidth="14" />
         {frac > 0 && (
           <circle cx="95" cy="95" fill="none" r="76" stroke="url(#rg)" strokeDasharray={`${(frac * CIRCUMFERENCE).toFixed(1)} ${CIRCUMFERENCE.toFixed(1)}`}
             strokeLinecap="round" strokeWidth="14" transform="rotate(-90 95 95)" />
         )}
         {max !== null && max > 0 && (
-          <circle cx={(95 + 76 * Math.sin(angle)).toFixed(2)} cy={(95 - 76 * Math.cos(angle)).toFixed(2)} fill="#fff" filter="url(#kn)" r="12" stroke="url(#rg)" strokeWidth="4" />
+          <circle cx={(95 + 76 * Math.sin(angle)).toFixed(2)} cy={(95 - 76 * Math.cos(angle)).toFixed(2)} filter="url(#kn)" style={{ fill: 'var(--surface)' }} r="12" stroke="url(#rg)" strokeWidth="4" />
         )}
-        <text fill="#241A4A" fontFamily="Unbounded,Montserrat,sans-serif" fontSize={text.length > 2 ? 36 : 46} fontWeight="800" textAnchor="middle" x="95" y="108"
-          style={editing !== null ? { visibility: 'hidden' } : undefined}>{text}</text>
-        <text fill="#6E6890" fontSize="14" textAnchor="middle" x="95" y="132">{max ? `из ${fmtScore(max)}` : 'итог'}</text>
+        <text fontFamily="Unbounded,Montserrat,sans-serif" fontSize={text.length > 2 ? 36 : 46} fontWeight="800" textAnchor="middle" x="95" y="108"
+          style={{ fill: 'var(--ink-alt)', visibility: editing !== null ? 'hidden' : undefined }}>{text}</text>
+        <text style={{ fill: 'var(--ink-muted-alt)' }} fontSize="14" textAnchor="middle" x="95" y="132">{max ? `из ${fmtScore(max)}` : 'итог'}</text>
         {!readOnly && (
           <rect className="score-dial__edit" data-dial-edit fill="transparent" height="56" width="86" x="52" y="68"
             onClick={() => setEditing(value === null ? '' : fmtScore(value))} />

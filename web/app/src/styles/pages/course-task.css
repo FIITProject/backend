@@ -83,8 +83,8 @@
   }
 
   .rounded-999--x1 {
-    background: rgb(255, 255, 255);
-    color: rgb(91, 43, 217);
+    background: var(--surface);
+    color: var(--brand-strong);
   }
 
   .card--x1 {

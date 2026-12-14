@@ -48,7 +48,7 @@
     position: absolute;
     inset: 14px 0 14px 14px;
     border-radius: 30px;
-    background: linear-gradient(170deg, rgba(255, 255, 255, .88), rgba(246, 241, 253, .76));
+    background: var(--sidebar-bg);
     border: 1px solid var(--glass-border);
     box-shadow: var(--shadow-soft);
   }

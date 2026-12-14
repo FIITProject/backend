@@ -51,6 +51,9 @@
       radial-gradient(360px 300px at 72% 78%, rgba(150, 190, 245, .42), transparent 70%);
   }
 
+  /* Тёмная тема: те же пятна, но приглушённые — на тёмном фоне яркие пастельные слишком кричат */
+  :root[data-theme="dark"] .auth-aside .glow { opacity: .35; }
+
   .auth-aside .dots,
   .auth-aside .dots--secondary {
     position: absolute;
@@ -195,7 +198,7 @@
   .input {
     height: 54px;
     border: 1.5px solid var(--border-input);
-    background: rgba(255, 255, 255, .85);
+    background: var(--input-glass);
     border-radius: 999px;
     padding: 0 50px 0 50px;
     font: inherit;

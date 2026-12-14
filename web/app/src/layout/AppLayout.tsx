@@ -7,7 +7,8 @@ import { getNotifyPrefs, onNotifyPrefsChange } from '../lib/notifyPrefs';
 import { initials } from '../lib/format';
 import { subscribeLive } from '../lib/liveEvents';
 import { orderNotices, type Notice } from '../lib/noticeOrder';
-import { IconArchive, IconBell, IconCollapse, IconCourses, IconCrumbSep, IconOverview } from '../ui/icons';
+import { IconArchive, IconBell, IconCollapse, IconCourses, IconCrumbSep, IconMoon, IconOverview, IconSun } from '../ui/icons';
+import { currentTheme, onThemeChange, setTheme } from '../lib/theme';
 
 // ── Навигационная цепочка: страница сообщает её через useCrumbs ──────
 
@@ -42,6 +43,8 @@ export function AppLayout() {
   const [prefs, setPrefs] = useState(getNotifyPrefs);
   const [tick, setTick] = useState(0);
   useEffect(() => onNotifyPrefsChange(() => setPrefs(getNotifyPrefs())), []);
+  const [theme, setThemeState] = useState(currentTheme);
+  useEffect(() => onThemeChange(() => setThemeState(currentTheme())), []);
 
   // Колокольчик в реальном времени: API присылает событие, когда появилась заявка, сдача или изменилась проверка.
   // Пачку событий (одобрили десять заявок) сводим в одно перечитывание. Просрочки зависят от времени, а не от
@@ -150,6 +153,10 @@ export function AppLayout() {
                 ))}
               </nav>
               <div className="account">
+                <button aria-label={theme === 'dark' ? 'Светлая тема' : 'Тёмная тема'} className="notif-btn" type="button"
+                  onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')} title={theme === 'dark' ? 'Светлая тема' : 'Тёмная тема'}>
+                  {theme === 'dark' ? <IconSun /> : <IconMoon />}
+                </button>
                 <button aria-expanded={notifOpen} aria-label="Уведомления" className="notif-btn" type="button"
                   onClick={e => { e.stopPropagation(); setNotifOpen(o => !o); }}>
                   <IconBell />

@@ -270,6 +270,12 @@
     --swatch: var(--draw-black);
   }
 
+  /* Тёмная тема: чёрная ручка на тёмной панели не видна — обводим (рисует она по-прежнему чёрным по белому PDF) */
+  :root[data-theme="dark"] .color-swatch--black {
+    outline: 1.5px solid var(--ink-subtle);
+    outline-offset: -1.5px;
+  }
+
   .color-swatch--red {
     --swatch: var(--c-e5484d);
   }
