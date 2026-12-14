@@ -3,6 +3,7 @@ using Fiit.Api.Data;
 using Fiit.Api.Domain;
 using Fiit.Api.Services;
 using Fiit.Contracts;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 
@@ -11,60 +12,41 @@ namespace Fiit.Api.Controllers;
 /// <summary>П-8: сводная таблица «студенты своих курсов × опубликованные ДЗ своих курсов».</summary>
 [ApiController]
 [Route("api/gradebook")]
-public class GradebookController(AppDbContext db, Access access, StudentFactsLoader factsLoader, HomeworkStats stats, TimeProvider time) : ControllerBase
+public class GradebookController(AppDbContext db, Access access, GradebookBuilder builder, TimeProvider time) : ControllerBase
 {
     [HttpGet]
     public Task<GradebookDto> Get(int subjectId, int semesterYear, SemesterTerm semesterTerm, [FromQuery] int[]? courseIds, string? group, int? tagId,
         CancellationToken ct, int? homeworkId = null) =>
-        BuildAsync(subjectId, semesterYear, semesterTerm, courseIds, group, tagId, ct, homeworkId);
+        builder.BuildAsync(access, subjectId, semesterYear, semesterTerm, courseIds, group, tagId, ct, homeworkId);
 
     /// <summary>П-8.7: экспорт текущего вида с учётом фильтров; homeworkId — только одно задание (выгрузка со страницы задания).</summary>
     [HttpGet("export.xlsx")]
     public async Task<FileContentResult> Export(int subjectId, int semesterYear, SemesterTerm semesterTerm, [FromQuery] int[]? courseIds, string? group, int? tagId,
         CancellationToken ct, int? homeworkId = null)
     {
-        var book = await BuildAsync(subjectId, semesterYear, semesterTerm, courseIds, group, tagId, ct, homeworkId);
+        var book = await builder.BuildAsync(access, subjectId, semesterYear, semesterTerm, courseIds, group, tagId, ct, homeworkId);
         var subject = await db.Subjects.FindAsync([subjectId], ct);
+        var sheet = GradebookSheet.From(book);
 
         using var workbook = new XLWorkbook();
         var ws = workbook.AddWorksheet("Оценки");
-        string[] fixedHeaders = ["Фамилия", "Имя", "Группа", "Подгруппа"];
-        for (var i = 0; i < fixedHeaders.Length; i++)
-            ws.Cell(1, i + 1).Value = fixedHeaders[i];
-        var col = fixedHeaders.Length + 1;
-        foreach (var hw in book.Homeworks)
+        for (var c = 0; c < sheet.Headers.Length; c++)
+            ws.Cell(1, c + 1).Value = sheet.Headers[c];
+        for (var r = 0; r < sheet.Rows.Length; r++)
         {
-            ws.Cell(1, col).Value = hw.Title;
-            ws.Cell(1, col + 1).Value = "Опоздание";
-            col += 2;
-        }
-        ws.Cell(1, col).Value = "Итог";
-
-        var row = 2;
-        foreach (var r in book.Rows)
-        {
-            ws.Cell(row, 1).Value = r.LastName;
-            ws.Cell(row, 2).Value = r.FirstName;
-            ws.Cell(row, 3).Value = r.GroupName;
-            ws.Cell(row, 4).Value = r.SubgroupName;
-            col = fixedHeaders.Length + 1;
-            foreach (var cell in r.Cells)
+            for (var c = 0; c < sheet.Rows[r].Length; c++)
             {
-                if (cell.Score is { } score && cell.Status is CellStatus.Reviewed or CellStatus.ReviewedWithUnsentChanges)
-                    ws.Cell(row, col).Value = score;
-                else
-                    ws.Cell(row, col).Value = StatusText(cell.Status);
-                if (cell.IsLate)
-                    ws.Cell(row, col + 1).Value = "да";
-                col += 2;
+                var cell = ws.Cell(r + 2, c + 1);
+                switch (sheet.Rows[r][c])
+                {
+                    case decimal d: cell.Value = d; break;
+                    case string s: cell.Value = s; break;
+                }
             }
-            if (r.Total is { } total)
-                ws.Cell(row, col).Value = total;
-            row++;
         }
         ws.Row(1).Style.Font.Bold = true;
         ws.SheetView.FreezeRows(1);
-        ws.Columns().AdjustToContents(1, Math.Min(row, 200));
+        ws.Columns().AdjustToContents(1, Math.Min(sheet.Rows.Length + 1, 200));
 
         using var ms = new MemoryStream();
         workbook.SaveAs(ms);
@@ -72,75 +54,72 @@ public class GradebookController(AppDbContext db, Access access, StudentFactsLoa
         return File(ms.ToArray(), "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", name);
     }
 
-    public static string StatusText(CellStatus status) => status switch
-    {
-        CellStatus.NotAssigned => "не назначено",
-        CellStatus.NotSubmitted => "не сдано",
-        CellStatus.Overdue => "не сдано, просрочено",
-        CellStatus.OnReview => "на проверке",
-        CellStatus.Reviewed => "проверено",
-        CellStatus.ReviewedWithUnsentChanges => "проверено, есть неотправленные правки",
-        _ => "",
-    };
+    // ── П-8.8: ссылка для Google Таблиц ──────────────────────────────
 
-    private async Task<GradebookDto> BuildAsync(int subjectId, int year, SemesterTerm term, int[]? courseIds, string? group, int? tagId, CancellationToken ct,
-        int? homeworkId = null)
+    /// <summary>Ссылка преподавателя на сводную предмета за семестр; null — ещё не создана или отключена.</summary>
+    [HttpGet("feed")]
+    public async Task<GradebookFeedDto> GetFeed(int subjectId, int semesterYear, SemesterTerm semesterTerm, CancellationToken ct)
     {
-        var coursesQuery = access.MyCourses().Where(c => c.SubjectId == subjectId && c.SemesterYear == year && c.SemesterTerm == term);
-        if (courseIds is { Length: > 0 })
-            coursesQuery = coursesQuery.Where(c => courseIds.Contains(c.Id));
-        if (!string.IsNullOrWhiteSpace(group))
+        await RequireCoursesAsync(subjectId, semesterYear, semesterTerm, ct);
+        var feed = await FindFeedAsync(subjectId, semesterYear, semesterTerm, ct);
+        return new GradebookFeedDto(feed?.Token, feed?.CreatedAt);
+    }
+
+    /// <summary>Создать ссылку или перевыпустить: старая сразу перестаёт работать.</summary>
+    [HttpPost("feed")]
+    public async Task<GradebookFeedDto> IssueFeed(int subjectId, int semesterYear, SemesterTerm semesterTerm, CancellationToken ct)
+    {
+        await RequireCoursesAsync(subjectId, semesterYear, semesterTerm, ct);
+        var feed = await FindFeedAsync(subjectId, semesterYear, semesterTerm, ct);
+        if (feed is null)
         {
-            var g = GroupName.Parse(group, null)?.Group ?? group.Trim().ToUpperInvariant();
-            coursesQuery = coursesQuery.Where(c => c.Subgroup.Group.Name == g);
+            feed = new GradebookFeed { Token = "", TeacherId = access.Me, SubjectId = subjectId, SemesterYear = semesterYear, SemesterTerm = semesterTerm };
+            db.GradebookFeeds.Add(feed);
         }
-        var courses = await coursesQuery.Include(c => c.Subgroup).ThenInclude(s => s.Group).ToListAsync(ct);
-        var rowCourseIds = courses.Select(c => c.Id).ToList();
+        feed.Token = Secrets.GenerateFeedToken();
+        feed.CreatedAt = time.GetUtcNow();
+        await db.SaveChangesAsync(ct);
+        return new GradebookFeedDto(feed.Token, feed.CreatedAt);
+    }
 
-        var enrollmentsQuery = db.Enrollments.Where(e => rowCourseIds.Contains(e.CourseId) && e.Status == EnrollmentStatus.Approved);
-        if (tagId is not null)
-            enrollmentsQuery = enrollmentsQuery.Where(e => db.StudentTags.Any(t => t.TagId == tagId && t.StudentId == e.StudentId));
-        var students = (await enrollmentsQuery.Include(e => e.Student).ToListAsync(ct))
-            .GroupBy(e => e.StudentId).Select(g => g.First())
-            .OrderBy(e => e.Student.LastName).ThenBy(e => e.Student.FirstName)
-            .ToList();
-
-        var homeworks = await access.MyHomeworks()
-            .Where(h => h.SubjectId == subjectId && h.SemesterYear == year && h.SemesterTerm == term && h.PublishedAt != null)
-            .Where(h => homeworkId == null || h.Id == homeworkId)
-            .Include(h => h.Courses).Include(h => h.Targets)
-            .OrderBy(h => h.Deadline).ThenBy(h => h.Id)
-            .AsSplitQuery()
-            .ToListAsync(ct);
-        var hwIds = homeworks.Select(h => h.Id).ToList();
-        var counts = await stats.CountsAsync(homeworks, ct);
-        var latest = await stats.LatestWithCountAsync(hwIds, ct);
-        var facts = await factsLoader.ForCoursesAsync(homeworks.SelectMany(h => h.Courses).Select(c => c.Id).Union(rowCourseIds).Distinct().ToList(), ct);
-        var now = time.GetUtcNow();
-        var courseById = courses.ToDictionary(c => c.Id);
-
-        var rows = students.Select(e =>
+    [HttpDelete("feed")]
+    public async Task<IActionResult> DeleteFeed(int subjectId, int semesterYear, SemesterTerm semesterTerm, CancellationToken ct)
+    {
+        if (await FindFeedAsync(subjectId, semesterYear, semesterTerm, ct) is { } feed)
         {
-            var f = facts.GetValueOrDefault(e.StudentId) ?? new StudentFacts(e.StudentId, new HashSet<int>(), new HashSet<int>());
-            var cells = homeworks.Select(h =>
-            {
-                var assigned = Recipients.Matches(h.Courses.Select(c => c.Id).ToList(), h.Targets, f);
-                var hasSub = latest.TryGetValue((h.Id, e.StudentId), out var info);
-                var status = Grading.Cell(assigned, hasSub ? info.Latest : null, h.Deadline, now);
-                var sentScore = hasSub && info.Latest.Review is { IsSent: true } r ? r.SentTotal : null;
-                var late = hasSub && Grading.IsLate(info.Latest.SubmittedAt, h.Deadline);
-                var reviewedBy = hasSub && info.Latest.Review?.SentBy is { } by ? Notifier.ShortName(by.FullName) : null;
-                return new GradebookCell(h.Id, status, sentScore, late, hasSub ? info.Versions : 0, hasSub ? info.Latest.Id : null, reviewedBy,
-                    hasSub ? info.Latest.SubmittedAt : null);
-            }).ToArray();
-            var total = Grading.Total(cells.Where(c => c.Status is CellStatus.Reviewed or CellStatus.ReviewedWithUnsentChanges).Select(c => c.Score));
-            var course = courseById[e.CourseId];
-            return new GradebookRow(e.StudentId, e.Student.LastName, e.Student.FirstName, course.Subgroup.Group.Name,
-                Notifier.CourseName(course), course.Id, cells, total);
-        }).ToArray();
+            db.GradebookFeeds.Remove(feed);
+            await db.SaveChangesAsync(ct);
+        }
+        return NoContent();
+    }
 
-        var columns = homeworks.Select(h => new GradebookHomework(h.Id, h.Title, h.Deadline, h.Link,
-            counts[h.Id].Recipients, counts[h.Id].Submitted, counts[h.Id].Reviewed)).ToArray();
-        return new GradebookDto(columns, rows);
+    /// <summary>
+    /// Сводная по ссылке без входа — её забирают Google Таблицы. Права владельца ссылки, без фильтров: все его курсы предмета.
+    /// Ссылки нет, владелец отключён или курсов не осталось — 404, чтобы по ответу нельзя было отличить один случай от другого.
+    /// </summary>
+    [AllowAnonymous]
+    [HttpGet("~/api/feeds/gradebook/{token}.csv")]
+    public async Task<IActionResult> FeedCsv(string token, CancellationToken ct)
+    {
+        var feed = await db.GradebookFeeds.Include(f => f.Teacher).FirstOrDefaultAsync(f => f.Token == token, ct);
+        if (feed is null || feed.Teacher.DisabledAt is not null)
+            return NotFound();
+        var owner = access.As(feed.TeacherId);
+        if (!await owner.MyCourses().AnyAsync(c => c.SubjectId == feed.SubjectId && c.SemesterYear == feed.SemesterYear && c.SemesterTerm == feed.SemesterTerm, ct))
+            return NotFound();
+
+        var book = await builder.BuildAsync(owner, feed.SubjectId, feed.SemesterYear, feed.SemesterTerm, null, null, null, ct);
+        Response.Headers.CacheControl = "no-store";
+        Response.Headers["X-Robots-Tag"] = "noindex";
+        return File(System.Text.Encoding.UTF8.GetBytes(GradebookSheet.From(book).ToCsv()), "text/csv; charset=utf-8");
+    }
+
+    private Task<GradebookFeed?> FindFeedAsync(int subjectId, int year, SemesterTerm term, CancellationToken ct) =>
+        db.GradebookFeeds.FirstOrDefaultAsync(f => f.TeacherId == access.Me && f.SubjectId == subjectId && f.SemesterYear == year && f.SemesterTerm == term, ct);
+
+    private async Task RequireCoursesAsync(int subjectId, int year, SemesterTerm term, CancellationToken ct)
+    {
+        if (!await access.MyCourses().AnyAsync(c => c.SubjectId == subjectId && c.SemesterYear == year && c.SemesterTerm == term, ct))
+            throw ApiException.NotFound("Курс не найден");
     }
 }

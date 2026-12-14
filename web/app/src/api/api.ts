@@ -1,7 +1,7 @@
 // Все вызовы API сайта преподавателя (docs/architecture.md, раздел «Сайт»).
-import { del, download, get, patch, post, put } from './client';
+import { del, download, get, patch, post, put, qs } from './client';
 import type {
-  CourseAccessDto, CourseDto, CreateCourseRequest, EnrollmentDto, EnrollmentStatus, GradebookDto, HomeworkDto, HomeworkEditRequest,
+  CourseAccessDto, CourseDto, CreateCourseRequest, EnrollmentDto, EnrollmentStatus, GradebookDto, GradebookFeedDto, HomeworkDto, HomeworkEditRequest,
   HomeworkTargetDto, InviteDto, LoginResponse, MeResponse, PublishResponse, RecipientsPreviewResponse, ReviewContextDto, ReviewDto,
   SaveReviewRequest, SemesterDto, SubjectDto, TagDto, TeacherDto, TempPasswordResponse,
 } from './types';
@@ -73,6 +73,10 @@ export const api = {
     get<GradebookDto>('/gradebook', { subjectId, ...sem(semester), ...filter }),
   exportGradebook: (subjectId: number, semester: SemesterDto, filter: { courseIds?: number[]; group?: string; tagId?: number; homeworkId?: number } = {}) =>
     download('/gradebook/export.xlsx', { subjectId, ...sem(semester), ...filter }),
+  // Ссылка для Google Таблиц (П-8.8): секрет; адрес CSV — gradebookFeedUrl
+  gradebookFeed: (subjectId: number, semester: SemesterDto) => get<GradebookFeedDto>('/gradebook/feed', { subjectId, ...sem(semester) }),
+  issueGradebookFeed: (subjectId: number, semester: SemesterDto) => post<GradebookFeedDto>(`/gradebook/feed${qs({ subjectId, ...sem(semester) })}`),
+  deleteGradebookFeed: (subjectId: number, semester: SemesterDto) => del(`/gradebook/feed${qs({ subjectId, ...sem(semester) })}`),
 
   // Проверка
   reviewContext: (homeworkId: number, studentId: number) => get<ReviewContextDto>(`/homeworks/${homeworkId}/students/${studentId}/review`),
