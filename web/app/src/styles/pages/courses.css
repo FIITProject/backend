@@ -93,7 +93,7 @@
   }
 
   .course-card--archived {
-    background: linear-gradient(145deg, #ECE8F6 0%, #F1EAF4 100%);
+    background: var(--wash-archived);
   }
 
   .course-card__orb {
@@ -133,7 +133,7 @@
   .cc-tag {
     padding: 4px 12px;
     border-radius: 999px;
-    background: rgba(255, 255, 255, .7);
+    background: var(--glass-chip);
     border: 1px solid var(--glass-border);
     font-size: 12px;
     font-weight: 800;
@@ -166,7 +166,7 @@
   .cc-chip {
     padding: 5px 12px;
     border-radius: 999px;
-    background: rgba(255, 255, 255, .78);
+    background: var(--glass-chip);
     font-size: 12px;
     font-weight: 800;
     color: var(--ink-alt);

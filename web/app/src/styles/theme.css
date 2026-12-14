@@ -178,4 +178,129 @@
   --wash-peach: linear-gradient(145deg, #FCE6DC 0%, #F6E3F2 60%, #E6E1FB 100%);
   --wash-mint: linear-gradient(145deg, #DDF1EA 0%, #E3E8FA 100%);
   --radius-xl: 28px;
+
+  /* Tokens for spots that used to hard-code light colours */
+  --sidebar-bg: linear-gradient(170deg, rgba(255, 255, 255, .88), rgba(246, 241, 253, .76));
+  --wash-archived: linear-gradient(145deg, #ECE8F6 0%, #F1EAF4 100%);
+  --glass-chip: rgba(255, 255, 255, .74);
+  --input-glass: rgba(255, 255, 255, .85);
+  --dial-tick: #D2C6F5;
+  --dial-track: #EAE3FF;
+}
+
+/*
+ * Dark theme. <html data-theme="dark"> is set before first paint (index.html) from the saved choice or the system
+ * setting; lib/theme.ts keeps it in sync. Only tokens change — components never test the theme themselves.
+ * PDF pages stay white: they are paper, and the pen colours were picked for it.
+ */
+:root[data-theme="dark"] {
+  color-scheme: dark;
+
+  --brand: #9585F0;
+  --brand-strong: #B4A7FF;
+  --brand-vivid: #9C8CF2;
+  --brand-alt: #9A8BF0;
+  --brand-alt-strong: #B0A3FA;
+  --violet-tag: #A496F5;
+  --orchid-tag: #C39BEE;
+
+  --bg-page: #13101E;
+  --bg-page-alt: #161224;
+  --bg-dashed: #1B1629;
+  --bg-sticky: #221C36;
+  --surface: #1C1729;
+  --night: #0E0B17;
+  --night-line: #2A2342;
+
+  --ink: #ECE8FA;
+  --ink-alt: #F1EDFF;
+  --ink-nav: #CBC3EE;
+  --ink-soft: #BDB5E0;
+  --ink-muted: #A49CC8;
+  --ink-muted-alt: #A39BC6;
+  --ink-icon: #8F87B8;
+  --ink-subtle: #8D85B5;
+  --ink-placeholder: #7D76A3;
+  --ink-disabled: #6A6390;
+
+  --border-soft: #2C2542;
+  --border-faint: #261F3A;
+  --border-input: #393053;
+  --border-input-focus: #5A4D8A;
+  --border-brand-soft: #433871;
+  --border-lilac: #3A3058;
+  --border-lilac-strong: #54468A;
+  --divider: #322A4B;
+  --divider-dashed: #3A3156;
+  --tint-brand: #2C2448;
+  --tint-brand-faint: #251E3D;
+  --tint-brand-hover: #2E2650;
+  --tint-brand-row: #231C3A;
+  --tint-brand-strong: #3A2F62;
+  --switch-off: #3A3156;
+  --tint-neutral: #262036;
+  --tint-neutral-alt: #211B31;
+
+  --tint-danger-soft: #3D1A2C;
+  --text-danger: #FF8EC0;
+  --tint-warn: #3E2C12;
+  --tint-warn-soft: #33260F;
+  --text-warn: #FFC98A;
+  --text-warn-alt: #FFC07A;
+
+  --success-bg: #17301F;
+  --success-border: #2B5A3D;
+  --success-text: #7FD3A2;
+
+  --brand-glow: #9585F040;
+  --brand-ring: #9585F040;
+  --shadow-card: #0000004D;
+  --shadow-card-strong: #00000066;
+  --shadow-soft: 0 10px 34px rgba(0, 0, 0, .35);
+  --blob-peach: #F8CDB51A;
+  --blob-violet: #7C6AE633;
+  --glass-22: #FFFFFF14;
+  --glass-35: #FFFFFF1F;
+  --glass: rgba(34, 28, 52, .78);
+  --glass-border: rgba(255, 255, 255, .07);
+  --glass-chip: rgba(255, 255, 255, .08);
+  --input-glass: rgba(255, 255, 255, .05);
+  --overlay-white: rgba(10, 8, 18, .66);
+  --aurora: radial-gradient(60% 50% at 8% 0%, #2A2050 0%, transparent 70%), radial-gradient(50% 45% at 100% 8%, #3A1F38 0%, transparent 70%), radial-gradient(55% 50% at 85% 100%, #1C2A48 0%, transparent 70%);
+  --sidebar-bg: linear-gradient(170deg, rgba(36, 29, 56, .92), rgba(28, 23, 44, .86));
+
+  --wash-lilac: linear-gradient(145deg, #2B2348 0%, #33243F 60%, #3A2730 100%);
+  --wash-sky: linear-gradient(145deg, #1F2944 0%, #282346 60%, #35243E 100%);
+  --wash-peach: linear-gradient(145deg, #3A2A2A 0%, #34243C 60%, #262446 100%);
+  --wash-mint: linear-gradient(145deg, #1C3330 0%, #232843 100%);
+  --wash-archived: linear-gradient(145deg, #221D30 0%, #261F31 100%);
+
+  --dial-tick: #4A3F70;
+  --dial-track: #2E2648;
+
+  /* One-off light tints → dark equivalents */
+  --c-7a6bb5: #B3A7F0;
+  --c-a3195b: #FF8EC0;
+  --c-a59fc4: #8D85B5;
+  --c-b2a9d6: #8D85B5;
+  --c-b9a0f5: #5A4B92;
+  --c-c9b2ff: #5A4B92;
+  --c-cfc8e6: #3A3156;
+  --c-cfe8ff: #1D2B44;
+  --c-d9ceff: #463A78;
+  --c-ddd3ff: #463A78;
+  --c-eee8fb: #2A2340;
+  --c-eee8ff: #2A2340;
+  --c-f2b8cf: #6A2F4C;
+  --c-f6f3fcb3: #1C1729B3;
+  --c-f7b8c0: #6A2F3C;
+  --c-f9f6ff: #201A30;
+  --c-ffd6ee: #45203A;
+  --c-ffe4e8: #3D1A24;
+  --c-ffe9f2: #3A1A2C;
+  --c-ffffff47: #FFFFFF1F;
+  --c-ffffffb8: #FFFFFF14;
+  --c-ffffffd9: #221C34D9;
+  --c-ffffffe0: #221C34E0;
+  --c-ffffffe6: #FFFFFF1A;
 }

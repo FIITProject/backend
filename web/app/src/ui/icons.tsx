@@ -40,6 +40,17 @@ export const IconArchive = (p: P) => (
   </svg>
 );
 
+export const IconMoon = (p: P) => (
+  <svg aria-hidden="true" fill="currentColor" height="20" stroke="none" viewBox="0 0 24 24" width="20" {...p}>
+    <path d="M20.5 14.6A8.5 8.5 0 0 1 9.4 3.5a.6.6 0 0 0-.8-.7A9.5 9.5 0 1 0 21.2 15.4a.6.6 0 0 0-.7-.8z" />
+  </svg>
+);
+export const IconSun = (p: P) => (
+  <svg aria-hidden="true" fill="none" height="20" stroke="currentColor" strokeLinecap="round" strokeWidth="2" viewBox="0 0 24 24" width="20" {...p}>
+    <circle cx="12" cy="12" fill="currentColor" r="4.2" stroke="none" />
+    <path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4" />
+  </svg>
+);
 export const IconBell = (p: P) => (
   <svg aria-hidden="true" fill="currentColor" height="22" stroke="none" viewBox="0 0 24 24" width="22" {...p}>
     <path d="M12 3a6.5 6.5 0 0 0-6.5 6.5v3.2c0 .7-.25 1.4-.7 1.9l-.9 1a1 1 0 0 0 .7 1.7h14.8a1 1 0 0 0 .7-1.7l-.9-1c-.45-.5-.7-1.2-.7-1.9V9.5A6.5 6.5 0 0 0 12 3z" />
