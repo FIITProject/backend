@@ -8,6 +8,7 @@ import { dateTime, initials, score } from '../lib/format';
 import css from '../styles/pages/summary.css?inline';
 import { PageStyle } from '../ui/PageStyle';
 import { Async, Empty, useAction, useLoad } from '../ui/ui';
+import { SheetsFeedModal } from './SheetsFeed';
 import { CheckFilter, useCourseCrumbs } from './StudentFilters';
 
 // Отметки в ячейках, которых нет в дизайне (ТЗ П-8.2): опоздание, версия, неотправленные правки, просрочка.
@@ -21,6 +22,12 @@ const extraCss = `
   .cell-version { font-size: 11px; font-weight: 800; color: var(--ink-muted); }
   .cell-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--accent); flex: none; }
   .status-text.is-overdue { color: var(--text-danger); }
+  .hero-actions { display: flex; gap: 10px; flex-wrap: wrap; }
+  .sheets-feed ol { margin: 0 0 10px; padding-left: 20px; }
+  .sheets-feed p { margin: 12px 0; }
+  .sheets-feed__row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+  .sheets-feed__code { flex: 1 1 260px; min-width: 0; padding: 10px 12px; border-radius: 10px; background: var(--bg-sticky); color: var(--ink);
+    font-size: 13px; overflow-wrap: anywhere; user-select: all; }
 }`;
 
 const IconOpen = () => (
@@ -35,6 +42,7 @@ export default function Summary() {
   useCourseCrumbs('Сводная');
   const navigate = useNavigate();
   const { run, busy } = useAction();
+  const [sheetsOpen, setSheetsOpen] = useState(false);
 
   // Фильтры (П-8.4), как в дизайне — воронками в шапке столбцов: подгруппы у «Группа», метки у «Студент» (если метки есть)
   const [subgroups, setSubgroups] = useState<Set<string> | null>(null);
@@ -64,9 +72,12 @@ export default function Summary() {
   }
 
   useHeroAction(
-    <button className="btn-dark" disabled={busy || !book.data?.rows.length} onClick={exportXlsx} type="button">
-      {busy ? 'Выгружаем…' : 'Экспорт в Excel'}
-    </button>,
+    <div className="hero-actions">
+      <button className="btn-outline" onClick={() => setSheetsOpen(true)} type="button">Google Таблицы</button>
+      <button className="btn-dark" disabled={busy || !book.data?.rows.length} onClick={exportXlsx} type="button">
+        {busy ? 'Выгружаем…' : 'Экспорт в Excel'}
+      </button>
+    </div>,
     [busy, book.data, JSON.stringify(filter)],
   );
 
@@ -75,6 +86,7 @@ export default function Summary() {
   return (
     <>
       <PageStyle css={[css, extraCss]} />
+      <SheetsFeedModal onClose={() => setSheetsOpen(false)} open={sheetsOpen} semester={semester} subjectId={subjectId} />
       <Async state={book}>
         {data => data.homeworks.length === 0 && data.rows.length === 0 && !courseIds && !tagSel
           ? <Empty>Пока нет ни студентов, ни опубликованных заданий — таблица появится, когда они будут</Empty>

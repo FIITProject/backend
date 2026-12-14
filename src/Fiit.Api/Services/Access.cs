@@ -11,7 +11,12 @@ namespace Fiit.Api.Services;
 /// </summary>
 public class Access(AppDbContext db, IHttpContextAccessor http)
 {
-    public int Me => http.HttpContext!.User.TeacherId();
+    private int? _teacherId;
+
+    public int Me => _teacherId ?? http.HttpContext!.User.TeacherId();
+
+    /// <summary>Права конкретного преподавателя, а не того, кто делает запрос, — для ссылки на сводную без входа (П-8.8).</summary>
+    public Access As(int teacherId) => new(db, http) { _teacherId = teacherId };
 
     public IQueryable<Course> MyCourses() =>
         db.Courses.Where(c => c.AdminTeacherId == Me || c.Accesses.Any(a => a.TeacherId == Me));

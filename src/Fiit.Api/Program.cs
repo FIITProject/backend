@@ -34,6 +34,7 @@ builder.Services.AddScoped<Access>();
 builder.Services.AddScoped<StudentFactsLoader>();
 builder.Services.AddScoped<Notifier>();
 builder.Services.AddScoped<HomeworkStats>();
+builder.Services.AddScoped<GradebookBuilder>();
 builder.Services.AddScoped<SubmissionFileGuard>();
 builder.Services.AddOptions<RabbitMqOptions>().BindConfiguration(RabbitMqOptions.Section);
 if (builder.Configuration.GetSection(RabbitMqOptions.Section).Get<RabbitMqOptions>()?.Enabled == true)

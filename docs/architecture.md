@@ -198,6 +198,8 @@
 | POST | `/homeworks/preview-recipients` | `{courseIds[], targets[]}` → число адресатов |
 | GET | `/gradebook?subjectId=&semesterYear=&semesterTerm=&courseIds=&group=&tagId=&homeworkId=` | сводная таблица (`homeworkId` — один столбец, для страницы задания); в ячейке — статус, оценка, версии, кто проверил, когда сдано |
 | GET | `/gradebook/export.xlsx?...` | экспорт в Excel с теми же фильтрами |
+| GET / POST / DELETE | `/gradebook/feed?subjectId=&semesterYear=&semesterTerm=` | ссылка для Google Таблиц (П-8.8): узнать, создать или перевыпустить, отключить |
+| GET | `/feeds/gradebook/{token}.csv` | сводная в CSV по секретной ссылке, **без входа**; права — владельца ссылки |
 | GET | `/homeworks/{hwId}/students/{studentId}/review` | экран проверки: версии, проверки, подзадачи |
 | GET | `/submissions/{id}/file`, `/submissions/{id}/reviewed-file` | оригинал / отправленный PDF с пометками |
 | PUT | `/submissions/{id}/review` | черновик `{annotations, comment, subtaskScores[], totalOverride?, baseUpdatedAt?}` (только последняя версия) |

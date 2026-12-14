@@ -16,6 +16,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
     public DbSet<Tag> Tags => Set<Tag>();
     public DbSet<StudentTag> StudentTags => Set<StudentTag>();
     public DbSet<Invite> Invites => Set<Invite>();
+    public DbSet<GradebookFeed> GradebookFeeds => Set<GradebookFeed>();
     public DbSet<Homework> Homeworks => Set<Homework>();
     public DbSet<HomeworkTarget> HomeworkTargets => Set<HomeworkTarget>();
     public DbSet<HomeworkRecipient> HomeworkRecipients => Set<HomeworkRecipient>();
@@ -110,6 +111,15 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
             e.HasOne(x => x.Author).WithMany().OnDelete(DeleteBehavior.Restrict);
             e.HasOne(x => x.Subject).WithMany().OnDelete(DeleteBehavior.Restrict);
             e.HasMany(x => x.Courses).WithMany().UsingEntity("invite_courses");
+        });
+
+        b.Entity<GradebookFeed>(e =>
+        {
+            e.HasIndex(x => x.Token).IsUnique();
+            e.Property(x => x.Token).HasMaxLength(64);
+            e.HasIndex(x => new { x.TeacherId, x.SubjectId, x.SemesterYear, x.SemesterTerm }).IsUnique();
+            e.HasOne(x => x.Teacher).WithMany().OnDelete(DeleteBehavior.Cascade);
+            e.HasOne<Subject>().WithMany().HasForeignKey(x => x.SubjectId).OnDelete(DeleteBehavior.Restrict);
         });
 
         b.Entity<Homework>(e =>

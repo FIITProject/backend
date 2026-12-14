@@ -160,6 +160,60 @@ namespace Fiit.Api.Data.Migrations
                     b.ToTable("enrollments", (string)null);
                 });
 
+            modelBuilder.Entity("Fiit.Api.Domain.GradebookFeed", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasColumnName("id");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<string>("SemesterTerm")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasColumnName("semester_term");
+
+                    b.Property<int>("SemesterYear")
+                        .HasColumnType("integer")
+                        .HasColumnName("semester_year");
+
+                    b.Property<int>("SubjectId")
+                        .HasColumnType("integer")
+                        .HasColumnName("subject_id");
+
+                    b.Property<int>("TeacherId")
+                        .HasColumnType("integer")
+                        .HasColumnName("teacher_id");
+
+                    b.Property<string>("Token")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("token");
+
+                    b.HasKey("Id")
+                        .HasName("pk_gradebook_feeds");
+
+                    b.HasIndex("SubjectId")
+                        .HasDatabaseName("ix_gradebook_feeds_subject_id");
+
+                    b.HasIndex("Token")
+                        .IsUnique()
+                        .HasDatabaseName("ix_gradebook_feeds_token");
+
+                    b.HasIndex("TeacherId", "SubjectId", "SemesterYear", "SemesterTerm")
+                        .IsUnique()
+                        .HasDatabaseName("ix_gradebook_feeds_teacher_id_subject_id_semester_year_semeste");
+
+                    b.ToTable("gradebook_feeds", (string)null);
+                });
+
             modelBuilder.Entity("Fiit.Api.Domain.Group", b =>
                 {
                     b.Property<int>("Id")
@@ -965,6 +1019,25 @@ namespace Fiit.Api.Data.Migrations
                     b.Navigation("Course");
 
                     b.Navigation("Student");
+                });
+
+            modelBuilder.Entity("Fiit.Api.Domain.GradebookFeed", b =>
+                {
+                    b.HasOne("Fiit.Api.Domain.Subject", null)
+                        .WithMany()
+                        .HasForeignKey("SubjectId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_gradebook_feeds_subjects_subject_id");
+
+                    b.HasOne("Fiit.Api.Domain.Teacher", "Teacher")
+                        .WithMany()
+                        .HasForeignKey("TeacherId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_gradebook_feeds_teachers_teacher_id");
+
+                    b.Navigation("Teacher");
                 });
 
             modelBuilder.Entity("Fiit.Api.Domain.Homework", b =>

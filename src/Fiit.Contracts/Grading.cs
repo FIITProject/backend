@@ -13,6 +13,9 @@ public enum CellStatus
 
 public record GradebookDto(GradebookHomework[] Homeworks, GradebookRow[] Rows);
 
+/// <summary>П-8.8: секрет ссылки на сводную в CSV (адрес — /api/feeds/gradebook/{Token}.csv); null — ссылки нет.</summary>
+public record GradebookFeedDto(string? Token, DateTimeOffset? CreatedAt);
+
 public record GradebookHomework(int Id, string Title, DateTimeOffset Deadline, string Link, int AssignedCount, int SubmittedCount, int ReviewedCount);
 
 public record GradebookRow(
