@@ -19,10 +19,12 @@ const statusGroup: Record<CellStatus, StatusGroup> = {
   NotAssigned: 'none', NotSubmitted: 'none', Overdue: 'none', OnReview: 'review', Reviewed: 'done', ReviewedWithUnsentChanges: 'done',
 };
 const statusOptions: FilterOption[] = [
-  { value: 'none', label: 'Не сдано' },
   { value: 'review', label: 'На проверке' },
   { value: 'done', label: 'Проверено' },
+  { value: 'none', label: 'Не сдано' },
 ];
+// Порядок строк: сначала то, что ждёт проверки, затем проверенное, внизу — несданное
+const groupOrder: Record<StatusGroup, number> = { review: 0, done: 1, none: 2 };
 
 const IconLate = () => (
   <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.3" viewBox="0 0 24 24" width="16">
@@ -155,7 +157,8 @@ function SubmissionsTable({ hw, book }: { hw: HomeworkDto; book: GradebookDto })
   const navigate = useNavigate();
   const rows = useMemo(() => book.rows
     .map(r => ({ row: r, cell: r.cells.find(c => c.homeworkId === hw.id) }))
-    .filter((x): x is { row: typeof x.row; cell: NonNullable<typeof x.cell> } => !!x.cell && x.cell.status !== 'NotAssigned'),
+    .filter((x): x is { row: typeof x.row; cell: NonNullable<typeof x.cell> } => !!x.cell && x.cell.status !== 'NotAssigned')
+    .sort((a, b) => groupOrder[statusGroup[a.cell.status]] - groupOrder[statusGroup[b.cell.status]]),
   [book, hw.id]);
 
   const groups = useMemo(() => [...new Set(rows.map(x => x.row.subgroupName))].sort((a, b) => a.localeCompare(b, 'ru')), [rows]);

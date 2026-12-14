@@ -158,8 +158,10 @@ public class Dialog(IBotApi api, IChatOutput output, IChatStateStore states, ILo
                 await SubmitAsync(user, state, hwId, pdf, ct);
                 return;
             case [Callbacks.CancelKey]:
+                // Отмена сдачи возвращает к списку заданий — оттуда студент выберет другое или сдаст позже
                 state.Reset();
                 await SayAsync(user, "Отменено", ct);
+                await RequireApprovedAsync(user, ct, () => ShowTasksAsync(user, ct));
                 return;
             case [Callbacks.StartKey]:
                 await StartAsync(user, null, ct);
@@ -193,18 +195,16 @@ public class Dialog(IBotApi api, IChatOutput output, IChatStateStore states, ILo
                 return;
             case [Callbacks.SubgroupKey, var c] when state.Step == Step.Subgroup && int.TryParse(c, out var courseId) && state.Courses.Any(x => x.CourseId == courseId):
                 state.CourseId = courseId;
-                if (state.Known)
-                    await AskSummaryAsync(user, state, ct);
-                else
-                {
-                    state.Step = Step.Consent;
-                    await SendAsync(user, BotMessage.Row(ConsentText, new Button("Согласен", Callbacks.Consent)), ct);
-                }
-                return;
-            case [Callbacks.ConsentKey] when state.Step == Step.Consent:
                 await AskSummaryAsync(user, state, ct);
                 return;
+            // Сначала студент проверяет данные, потом даёт согласие (С-1.4), и только тогда уходит заявка.
+            // Известный студент согласие уже давал (С-1.9) — у него «Отправить» сразу отправляет
+            case [Callbacks.ApplyKey] when state.Step == Step.Summary && !state.Known:
+                state.Step = Step.Consent;
+                await SendAsync(user, BotMessage.Row(ConsentText, new Button("Согласен, отправить заявку", Callbacks.Consent)), ct);
+                return;
             case [Callbacks.ApplyKey] when state.Step == Step.Summary:
+            case [Callbacks.ConsentKey] when state.Step == Step.Consent:
                 await ApplyAsync(user, state, ct);
                 return;
             case [Callbacks.RefillKey] when state.Step == Step.Summary:
@@ -347,7 +347,7 @@ public class Dialog(IBotApi api, IChatOutput output, IChatStateStore states, ILo
         state.Step = Step.Summary;
         var course = state.Courses.First(c => c.CourseId == state.CourseId);
         return SendAsync(user, BotMessage.Row($"Проверьте: {state.LastName} {state.FirstName}, {course.Name}, {state.SubjectName}",
-            new Button("Отправить", Callbacks.Apply), new Button("Заполнить заново", Callbacks.Refill)), ct);
+            new Button(state.Known ? "Отправить" : "Всё верно", Callbacks.Apply), new Button("Заполнить заново", Callbacks.Refill)), ct);
     }
 
     private async Task ApplyAsync(BotUser user, ChatState state, CancellationToken ct)
@@ -426,6 +426,8 @@ public class Dialog(IBotApi api, IChatOutput output, IChatStateStore states, ILo
     /// <summary>С-5.3. При ошибке (файл не прошёл проверку) остаёмся в ожидании PDF — студент может прислать исправленный.</summary>
     private async Task SubmitAsync(BotUser user, ChatState state, int homeworkId, IncomingDocument document, CancellationToken ct)
     {
+        // Проверка файла (антивирус, структура PDF) идёт на сервере и может занять несколько секунд — говорим, что происходит
+        await SayAsync(user, "Файл получен, проверяю на вирусы…", ct);
         var bytes = await document.Download(ct);
         var name = string.IsNullOrWhiteSpace(document.FileName) ? "работа.pdf" : document.FileName;
         var response = await api.SubmitAsync(user.Id, homeworkId, bytes, name, ct);
