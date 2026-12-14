@@ -1,4 +1,4 @@
-import { createContext, Fragment, useContext, useEffect, useState } from 'react';
+import { createContext, Fragment, useContext, useEffect, useMemo, useState } from 'react';
 import { Link, NavLink, Outlet, useLocation } from 'react-router';
 import { useMe } from '../auth/session';
 import { api } from '../api/api';
@@ -6,6 +6,7 @@ import { loadOverview, subjectCoursePath } from '../lib/courses';
 import { getNotifyPrefs, onNotifyPrefsChange } from '../lib/notifyPrefs';
 import { initials } from '../lib/format';
 import { subscribeLive } from '../lib/liveEvents';
+import { orderNotices, type Notice } from '../lib/noticeOrder';
 import { IconArchive, IconBell, IconCollapse, IconCourses, IconCrumbSep, IconOverview } from '../ui/icons';
 
 // ── Навигационная цепочка: страница сообщает её через useCrumbs ──────
@@ -37,7 +38,7 @@ export function AppLayout() {
   const [collapsed, setCollapsed] = useState(() => document.documentElement.classList.contains('menu-collapsed'));
   const [notifOpen, setNotifOpen] = useState(false);
   const [counters, setCounters] = useState({ pending: 0, toReview: 0 });
-  const [extra, setExtra] = useState<{ to: string; text: string }[]>([]);
+  const [extra, setExtra] = useState<Notice[]>([]);
   const [prefs, setPrefs] = useState(getNotifyPrefs);
   const [tick, setTick] = useState(0);
   useEffect(() => onNotifyPrefsChange(() => setPrefs(getNotifyPrefs())), []);
@@ -81,15 +82,15 @@ export function AppLayout() {
       }
       const books = await Promise.all(o.courses.map(c => api.gradebook(c.subjectId, c.semester)));
       if (!alive) return;
-      const notices: { to: string; text: string }[] = [];
+      const notices: Notice[] = [];
       o.courses.forEach((c, i) => {
         const cells = books[i].rows.flatMap(r => r.cells);
         const resubmits = cells.filter(x => x.status === 'OnReview' && x.versions > 1).length;
         const overdue = cells.filter(x => x.status === 'Overdue').length;
         if (prefs.resubmissions && resubmits > 0)
-          notices.push({ to: `${subjectCoursePath(c)}/summary`, text: `${c.subjectName}: пересдач на проверке — ${resubmits}` });
+          notices.push({ key: `resubmits:${c.key}`, count: resubmits, to: `${subjectCoursePath(c)}/summary`, text: `${c.subjectName}: пересдач на проверке — ${resubmits}` });
         if (prefs.overdue && overdue > 0)
-          notices.push({ to: `${subjectCoursePath(c)}/summary`, text: `${c.subjectName}: просрочено сдач — ${overdue}` });
+          notices.push({ key: `overdue:${c.key}`, count: overdue, to: `${subjectCoursePath(c)}/summary`, text: `${c.subjectName}: просрочено сдач — ${overdue}` });
       });
       setExtra(notices);
     }).catch(() => {});
@@ -106,11 +107,12 @@ export function AppLayout() {
     return () => { document.removeEventListener('click', close); document.removeEventListener('keydown', onKey); };
   }, [notifOpen]);
 
-  const notices = [
-    prefs.applications && counters.pending > 0 && { to: '/courses?filter=pending', text: 'Появились новые заявки на вступление в курс!' },
-    prefs.reviews && counters.toReview > 0 && { to: '/courses?filter=review', text: counters.toReview === 1 ? 'Новая работа готова к проверке!' : `Работ ждут проверки: ${counters.toReview}` },
+  // Новые сверху: время появления каждого уведомления запоминается в браузере (lib/noticeOrder)
+  const notices = useMemo(() => orderNotices([
+    prefs.applications && counters.pending > 0 && { key: 'applications', count: counters.pending, to: '/courses?filter=pending', text: 'Появились новые заявки на вступление в курс!' },
+    prefs.reviews && counters.toReview > 0 && { key: 'reviews', count: counters.toReview, to: '/courses?filter=review', text: counters.toReview === 1 ? 'Новая работа готова к проверке!' : `Работ ждут проверки: ${counters.toReview}` },
     ...extra,
-  ].filter(Boolean) as { to: string; text: string }[];
+  ].filter(Boolean) as Notice[]), [prefs, counters, extra]);
   const label = collapsed ? 'Развернуть меню' : 'Свернуть меню';
   const navClass = ({ isActive }: { isActive: boolean }) => `nav-link${isActive ? ' is-active' : ''}`;
 
@@ -161,7 +163,7 @@ export function AppLayout() {
                       : (
                         <ul className="notifications__list">
                           {notices.map(n => (
-                            <li key={n.text}><Link className="notifications__item" to={n.to}><span className="notifications__dot" />{n.text}</Link></li>
+                            <li key={n.key}><Link className="notifications__item" to={n.to}><span className="notifications__dot" />{n.text}</Link></li>
                           ))}
                         </ul>
                       )}

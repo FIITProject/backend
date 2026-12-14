@@ -26,11 +26,14 @@ public class DialogTests
         await _dialog.TextAsync(User, "Анна", _ct);
         Assert.Equal(["ФТ-201-1", "ФТ-201-2"], _out.Last.Rows.SelectMany(r => r).Select(b => b.Text));
 
+        // Сначала проверка данных, затем согласие, и только после него заявка уходит
         await _dialog.CallbackAsync(User, Callbacks.Subgroup(11), _ct);
-        Assert.StartsWith("Согласие на обработку персональных данных", _out.Last.Text);
-        await _dialog.CallbackAsync(User, Callbacks.Consent, _ct);
         Assert.Equal("Проверьте: Петрова Анна, ФТ-201-2, Python", _out.Last.Text);
+        Assert.Equal(["Всё верно", "Заполнить заново"], _out.Last.Rows.SelectMany(r => r).Select(b => b.Text));
         await _dialog.CallbackAsync(User, Callbacks.Apply, _ct);
+        Assert.StartsWith("Согласие на обработку персональных данных", _out.Last.Text);
+        Assert.Empty(_api.Applications);
+        await _dialog.CallbackAsync(User, Callbacks.Consent, _ct);
 
         var application = Assert.Single(_api.Applications);
         Assert.Equal(new BotApplicationRequest(42, "anna", "good", 11, "Анна", "Петрова", true), application);
@@ -57,6 +60,9 @@ public class DialogTests
         await _dialog.CallbackAsync(User, Callbacks.NameYes, _ct);
         await _dialog.CallbackAsync(User, Callbacks.Subgroup(10), _ct);
         Assert.Equal("Проверьте: Петрова Анна, ФТ-201-1, Python", _out.Last.Text);
+        Assert.Equal("Отправить", _out.Last.Rows.SelectMany(r => r).First().Text);
+        await _dialog.CallbackAsync(User, Callbacks.Apply, _ct);
+        Assert.True(Assert.Single(_api.Applications).PdConsent);
     }
 
     [Fact]
@@ -92,8 +98,8 @@ public class DialogTests
         await _dialog.TextAsync(User, "Петрова", _ct);
         await _dialog.TextAsync(User, "Анна", _ct);
         await _dialog.CallbackAsync(User, Callbacks.Subgroup(10), _ct);
-        await _dialog.CallbackAsync(User, Callbacks.Consent, _ct);
         await _dialog.CallbackAsync(User, Callbacks.Apply, _ct);
+        await _dialog.CallbackAsync(User, Callbacks.Consent, _ct);
         Assert.Null(Assert.Single(_api.Applications).InviteCode);
     }
 
@@ -126,7 +132,21 @@ public class DialogTests
         var (hwId, bytes, name) = Assert.Single(_api.Submissions);
         Assert.Equal((100, "решение.pdf"), (hwId, name));
         Assert.Equal("%PDF-"u8.ToArray(), bytes);
+        Assert.Contains("Файл получен, проверяю на вирусы…", _out.Texts);
         Assert.StartsWith("Принято:", _out.Last.Text);
+    }
+
+    [Fact]
+    public async Task Cancel_returns_to_task_list()
+    {
+        _api.Student = FakeApi.Approved;
+        await _dialog.CallbackAsync(User, Callbacks.Submit(100), _ct);
+        await _dialog.CallbackAsync(User, Callbacks.Cancel, _ct);
+
+        Assert.Contains("Отменено", _out.Texts);
+        Assert.Contains("ДЗ 1 — до", _out.Last.Text);
+        await _dialog.DocumentAsync(User, Pdf("решение.pdf"), _ct);
+        Assert.Empty(_api.Submissions);
     }
 
     [Fact]
