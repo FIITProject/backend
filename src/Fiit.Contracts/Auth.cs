@@ -20,5 +20,8 @@ public record TeacherDto(
 
 public record CreateTeacherRequest(string FullName, string Login);
 
+/// <summary>П-1.6: самостоятельная регистрация преподавателя — сразу со своим паролем.</summary>
+public record RegisterRequest(string FullName, string Login, string Password);
+
 /// <summary>Временный пароль показывается один раз — добавивший сам передаёт его коллеге.</summary>
 public record TempPasswordResponse(int TeacherId, string Login, string TempPassword);

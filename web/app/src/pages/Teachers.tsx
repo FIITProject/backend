@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react';
 import { api } from '../api/api';
+import { ApiError } from '../api/client';
 import type { CourseAccessDto, TeacherDto, TempPasswordResponse } from '../api/types';
 import { useMe } from '../auth/session';
 import { useCourse } from '../course/CourseLayout';
@@ -87,10 +88,16 @@ export default function Teachers() {
       toast('Выдавать доступ к курсу может только ведущий преподаватель', { error: true });
       return;
     }
-    const teacher = teachers.data?.find(t => t.login.toLowerCase() === value.toLowerCase());
+    // В списке — только знакомые коллеги; зарегистрировавшегося самостоятельно ищем по точному логину
+    let teacher = teachers.data?.find(t => t.login.toLowerCase() === value.toLowerCase());
     if (!teacher) {
-      setCreate({ login: value, fullName: '' });
-      return;
+      try {
+        teacher = await api.lookupTeacher(value);
+      } catch (e) {
+        if (e instanceof ApiError && e.status === 404) setCreate({ login: value, fullName: '' });
+        else toast(errorText(e), { error: true });
+        return;
+      }
     }
     if (teacher.isDisabled) {
       toast('Аккаунт этого преподавателя отключён', { error: true });
@@ -98,6 +105,7 @@ export default function Teachers() {
     }
     await grant(teacher.id);
     setLogin('');
+    teachers.reload();
   }
 
   async function createTeacher() {
@@ -187,7 +195,8 @@ export default function Teachers() {
               <tbody>
                 {list.map(r => {
                   const account = teachers.data?.find(t => t.id === r.teacherId);
-                  const canManage = !!account && account.id !== me.id;
+                  // Сбросить пароль и отключить может только тот, кто завёл аккаунт (П-10)
+                  const canManage = !!account && account.id !== me.id && account.canDisable;
                   return (
                     <tr className={flash === r.teacherId ? 'is-flash' : undefined} key={r.teacherId}>
                       <td>
@@ -225,7 +234,8 @@ export default function Teachers() {
           <button className="btn-primary" disabled={!create?.fullName.trim()} onClick={createTeacher} type="button">Создать и добавить</button>
         </>}>
         <div className="modal__text">
-          Преподавателя с логином <b>{create?.login}</b> ещё нет в сервисе. Создайте ему аккаунт — он получит временный пароль и сменит его при первом входе.
+          Преподавателя с логином <b>{create?.login}</b> ещё нет в сервисе. Он может зарегистрироваться сам и сообщить вам логин —
+          или создайте ему аккаунт здесь: он получит временный пароль и сменит его при первом входе.
         </div>
         <label className="d-flex flex-col gap-8 fw-700">ФИО
           <input autoFocus className="input" onChange={e => setCreate(c => c && { ...c, fullName: e.target.value })}
@@ -235,7 +245,7 @@ export default function Teachers() {
 
       <Modal open={!!manage} title={manage?.fullName ?? ''} onClose={() => setManage(null)}
         actions={<>
-          {manage?.canDisable && (
+          {manage && (
             <button className={manage.isDisabled ? 'btn-outline' : 'btn-primary btn-danger-soft'} disabled={busy} onClick={() => toggleDisabled(manage)} type="button">
               {manage.isDisabled ? 'Включить аккаунт' : 'Отключить аккаунт'}
             </button>

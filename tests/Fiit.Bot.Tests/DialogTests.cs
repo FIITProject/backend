@@ -137,6 +137,45 @@ public class DialogTests
     }
 
     [Fact]
+    public async Task Task_list_filters_unsubmitted_submitted_and_finished()
+    {
+        _api.Student = FakeApi.Approved;
+        var soon = DateTimeOffset.UtcNow.AddDays(1);
+        _api.Active =
+        [
+            new(101, "Python", "ДЗ сдано", soon, BotHomeworkStatus.OnReview, null),
+            new(102, "Python", "ДЗ проверено", soon, BotHomeworkStatus.Reviewed, 5),
+            new(103, "Python", "ДЗ позднее", soon.AddDays(5), BotHomeworkStatus.NotSubmitted, null),
+            new(104, "C#", "ДЗ просрочено", soon.AddDays(-3), BotHomeworkStatus.Overdue, null),
+        ];
+        _api.Finished = [new(105, "Алгебра", "ДЗ старое", soon.AddDays(-90), BotHomeworkStatus.Reviewed, 3)];
+
+        // По умолчанию — только несданные, ближайший дедлайн первым
+        await _dialog.TextAsync(User, "/tasks", _ct);
+        Assert.StartsWith("К сдаче:", _out.Last.Text);
+        Assert.Equal(["• К сдаче (2)", "Сданные (2)", "Завершённые (1)"], _out.Last.Rows[0].Select(b => b.Text));
+        Assert.Equal(["ДЗ просрочено", "ДЗ позднее"], _out.Last.Rows.Skip(1).Select(r => Assert.Single(r).Text));
+
+        await _dialog.CallbackAsync(User, Callbacks.TasksFiltered(TaskFilter.Done), _ct);
+        Assert.StartsWith("Сданные:", _out.Last.Text);
+        Assert.Equal("• Сданные (2)", _out.Last.Rows[0][1].Text);
+        Assert.Equal([Callbacks.Homework(101), Callbacks.Homework(102)], _out.Last.Rows.Skip(1).Select(r => r[0].Data).Order());
+
+        await _dialog.CallbackAsync(User, Callbacks.TasksFiltered(TaskFilter.Finished), _ct);
+        Assert.Equal("Алгебра: ДЗ старое", _out.Last.Rows[1][0].Text);
+    }
+
+    [Fact]
+    public async Task Task_list_says_when_everything_is_submitted()
+    {
+        _api.Student = FakeApi.Approved;
+        _api.Active = [new(101, "Python", "ДЗ сдано", DateTimeOffset.UtcNow, BotHomeworkStatus.OnReview, null)];
+        await _dialog.TextAsync(User, "/tasks", _ct);
+        Assert.Equal("Всё сдано — несданных заданий нет", _out.Last.Text);
+        Assert.Equal(["• К сдаче (0)", "Сданные (1)"], Assert.Single(_out.Last.Rows).Select(b => b.Text));
+    }
+
+    [Fact]
     public async Task Cancel_returns_to_task_list()
     {
         _api.Student = FakeApi.Approved;

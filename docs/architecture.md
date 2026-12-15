@@ -174,10 +174,12 @@
 | Метод | Путь | Что делает |
 |---|---|---|
 | POST | `/auth/login` | `{login, password}` → `{token, mustChangePassword}` |
+| POST | `/auth/register` | без входа: `{fullName, login, password}` → `{token}`; общий лимит 20 регистраций за 10 минут (`RateLimits:RegistrationsPerTenMinutes`), сверх — 429 |
 | POST | `/auth/change-password` | `{oldPassword, newPassword}` → новый токен, остальные сессии завершаются |
 | GET | `/me` | текущий препод |
-| GET/POST | `/teachers` | список; добавить → временный пароль (показывается один раз) |
-| POST | `/teachers/{id}/reset-password` | новый временный пароль коллеге |
+| GET/POST | `/teachers` | знакомые: коллеги по моим курсам, заведённые мной, завёдший меня; добавить → временный пароль (показывается один раз) |
+| GET | `/teachers/lookup?login=` | любой преподаватель по точному логину (без учёта регистра), 404 — нет |
+| POST | `/teachers/{id}/reset-password` | новый временный пароль; только тот, кто завёл аккаунт |
 | POST | `/teachers/{id}/disable`, `/enable` | только тот, кто добавил |
 | GET/POST | `/subjects?q=` | общий список предметов; POST возвращает существующий при совпадении без учёта регистра |
 | GET | `/semesters/current` | текущий семестр по дате |

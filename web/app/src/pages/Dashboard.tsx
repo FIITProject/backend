@@ -61,8 +61,6 @@ export default function Dashboard() {
                     {summary.length ? `У тебя ${summary.join(' и ')}` : 'Новых работ на проверку и заявок нет'}
                   </div>
                 </div>
-                <span className="spacer" />
-                <Link className="btn-primary h-58" to="/courses/new">+ Создать курс</Link>
               </div>
               <div className="dash-grid">
                 <Link className="stat" to={reviewLink}>
@@ -80,7 +78,7 @@ export default function Dashboard() {
                   <div className="panel__head">
                     <h2>Мои курсы</h2><Link className="panel__link" to="/courses">Все курсы</Link>
                   </div>
-                  {o.courses.length === 0 && <div className="text-muted">Текущих курсов нет. <Link to="/courses/new">Создать курс</Link></div>}
+                  {o.courses.length === 0 && <div className="text-muted">Текущих курсов нет. <Link to="/courses">Все курсы</Link></div>}
                   {o.courses.map(c => (
                     <Link className="list-row" key={c.key} to={subjectCoursePath(c)}>
                       <span aria-hidden="true" className="list-row__orb" />
