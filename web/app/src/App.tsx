@@ -40,6 +40,7 @@ export default function App() {
         <BrowserRouter>
           <Routes>
             <Route path="/login" element={<Login />} />
+            <Route path="/register" element={<Login key="register" register />} />
             <Route path="/review/:homeworkId/:studentId" element={<RequireAuth><Suspense fallback={<Loading />}><Review /></Suspense></RequireAuth>} />
             <Route element={<RequireAuth><AppLayout /></RequireAuth>}>
               <Route index element={<Dashboard />} />

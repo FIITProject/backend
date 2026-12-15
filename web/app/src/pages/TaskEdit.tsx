@@ -382,7 +382,7 @@ function Editor({ hw }: { hw: HomeworkDto | null }) {
           <div className="card card-section flex-row items-center">
             <span className="step-number bg-border-soft text-brand">4</span>
             <div className="flex-1">
-              <h2>Приглашение для студентов</h2>
+              <h2>Уведомление для студентов</h2>
               <div className="text-muted">
                 {!published
                   ? 'Необязательно: отправить уведомление студентам через Telegram-бота'

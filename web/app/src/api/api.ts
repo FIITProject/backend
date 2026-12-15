@@ -11,11 +11,15 @@ const sem = (s: SemesterDto) => ({ semesterYear: s.year, semesterTerm: s.term })
 export const api = {
   // Вход и профиль
   login: (login: string, password: string) => post<LoginResponse>('/auth/login', { login, password }),
+  register: (fullName: string, login: string, password: string) => post<LoginResponse>('/auth/register', { fullName, login, password }),
   changePassword: (oldPassword: string, newPassword: string) => post<LoginResponse>('/auth/change-password', { oldPassword, newPassword }),
   me: () => get<MeResponse>('/me'),
 
   // Преподаватели
+  /** Знакомые коллеги: по моим курсам, заведённые мной и тот, кто завёл меня. */
   teachers: () => get<TeacherDto[]>('/teachers'),
+  /** Любой преподаватель по точному логину; 404 — такого нет. */
+  lookupTeacher: (login: string) => get<TeacherDto>('/teachers/lookup', { login }),
   addTeacher: (fullName: string, login: string) => post<TempPasswordResponse>('/teachers', { fullName, login }),
   resetTeacherPassword: (id: number) => post<TempPasswordResponse>(`/teachers/${id}/reset-password`),
   disableTeacher: (id: number) => post(`/teachers/${id}/disable`),

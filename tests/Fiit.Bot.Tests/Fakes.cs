@@ -30,6 +30,7 @@ public class FakeApi : IBotApi
     public BotStudentDto Student { get; set; } = new(false, null, null, false, false, []);
     public bool InviteOpen { get; set; } = true;
     public BotRecruitingDto[] Recruiting { get; set; } = [new(1, "Python", 7, "Иванов И. И.", Courses)];
+    public BotHomeworkListItem[] Finished { get; set; } = [];
     public BotHomeworkListItem[] Active { get; set; } = [new(100, "Python", "ДЗ 1", DateTimeOffset.UtcNow.AddDays(3), BotHomeworkStatus.NotSubmitted, null)];
     public List<BotApplicationRequest> Applications { get; } = [];
     public List<(int HomeworkId, byte[] Pdf, string Name)> Submissions { get; } = [];
@@ -51,7 +52,7 @@ public class FakeApi : IBotApi
         return Task.FromResult(new BotApplicationResponse(1, "Заявка отправлена преподавателю. Мы сообщим, когда её рассмотрят"));
     }
 
-    public Task<BotHomeworksDto> HomeworksAsync(long telegramUserId, CancellationToken ct) => Task.FromResult(new BotHomeworksDto(Active, []));
+    public Task<BotHomeworksDto> HomeworksAsync(long telegramUserId, CancellationToken ct) => Task.FromResult(new BotHomeworksDto(Active, Finished));
 
     public Task<BotHomeworkDto> HomeworkAsync(long telegramUserId, int homeworkId, CancellationToken ct) =>
         Task.FromResult(new BotHomeworkDto(homeworkId, "Python", "ДЗ 1", "https://example.com", DateTimeOffset.UtcNow.AddDays(3), true, [], [], null));
