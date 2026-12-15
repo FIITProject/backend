@@ -116,3 +116,115 @@
   outline: none;
   resize: both;
 }
+
+/* Ноутбук .ipynb вместо PDF (NotebookView.tsx): шире листа, ячейки как в Jupyter, только цвета из токенов темы */
+.review-page .work-paper-box--notebook {
+  max-width: 920px;
+  padding: 28px 32px;
+}
+
+.nb {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  color: var(--ink);
+  font-size: 14px;
+  line-height: 1.55;
+}
+
+.nb-cell {
+  min-width: 0;
+}
+
+.nb-code {
+  display: flex;
+  gap: 10px;
+}
+
+.nb-prompt {
+  flex: none;
+  width: 44px;
+  padding-top: 9px;
+  color: var(--ink-muted);
+  font: 12px/1.4 ui-monospace, SFMono-Regular, Menlo, monospace;
+  text-align: right;
+}
+
+.nb-body {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.nb-pre {
+  margin: 0;
+  padding: 8px 12px;
+  overflow-x: auto;
+  white-space: pre;
+  font: 12.5px/1.5 ui-monospace, SFMono-Regular, Menlo, monospace;
+  border-radius: 10px;
+}
+
+.nb-source,
+.nb-markdown .nb-pre {
+  background: var(--tint-neutral);
+  border: 1px solid var(--border-soft);
+}
+
+.nb-output {
+  padding-left: 12px;
+  border-left: 2px solid var(--border-soft);
+  border-radius: 0;
+}
+
+.nb-output--stderr {
+  background: var(--tint-warn-soft);
+}
+
+.nb-output--error {
+  background: var(--tint-danger-soft);
+  color: var(--text-danger);
+}
+
+.nb-output--skipped {
+  color: var(--ink-muted);
+  font-style: italic;
+}
+
+.nb-image {
+  max-width: 100%;
+  height: auto;
+  background: var(--white);
+  border-radius: 6px;
+}
+
+.nb-markdown p,
+.nb-markdown ul,
+.nb-markdown ol,
+.nb-markdown blockquote {
+  margin: 0 0 8px;
+}
+
+.nb-markdown blockquote {
+  padding-left: 12px;
+  color: var(--ink-muted);
+  border-left: 3px solid var(--border-soft);
+}
+
+.nb-heading {
+  margin: 6px 0 8px;
+}
+
+.nb-markdown code,
+.nb-output code {
+  padding: 1px 5px;
+  background: var(--tint-neutral);
+  border-radius: 5px;
+  font: 12.5px ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
+.nb-markdown a {
+  color: var(--brand-strong);
+}

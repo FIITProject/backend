@@ -126,13 +126,28 @@ public class DialogTests
         Assert.Contains("ДЗ 1 — до", _out.Last.Text);
 
         await _dialog.CallbackAsync(User, Callbacks.Submit(100), _ct);
-        Assert.Equal("Пришлите один PDF-файл с решением", _out.Last.Text);
+        Assert.Equal("Пришлите один файл с решением: PDF или ноутбук .ipynb", _out.Last.Text);
         await _dialog.DocumentAsync(User, Pdf("решение.pdf"), _ct);
 
         var (hwId, bytes, name) = Assert.Single(_api.Submissions);
         Assert.Equal((100, "решение.pdf"), (hwId, name));
         Assert.Equal("%PDF-"u8.ToArray(), bytes);
         Assert.Contains("Файл получен, проверяю на вирусы…", _out.Texts);
+        Assert.StartsWith("Принято:", _out.Last.Text);
+    }
+
+    [Fact]
+    public async Task Notebook_is_accepted_like_pdf()
+    {
+        _api.Student = FakeApi.Approved;
+        await _dialog.CallbackAsync(User, Callbacks.Submit(100), _ct);
+        // Telegram часто не знает тип .ipynb и шлёт application/octet-stream — решает расширение
+        var notebook = "{\"nbformat\":4,\"cells\":[]}"u8.ToArray();
+        await _dialog.DocumentAsync(User, new IncomingDocument("solution.ipynb", notebook.Length, "application/octet-stream", null, _ => Task.FromResult(notebook)), _ct);
+
+        var (hwId, bytes, name) = Assert.Single(_api.Submissions);
+        Assert.Equal((100, "solution.ipynb"), (hwId, name));
+        Assert.Equal(notebook, bytes);
         Assert.StartsWith("Принято:", _out.Last.Text);
     }
 
@@ -191,7 +206,7 @@ public class DialogTests
         await _dialog.DocumentAsync(User, new IncomingDocument("big.pdf", Dialog.MaxPdfBytes + 1, "application/pdf", null, _ => throw new InvalidOperationException()), _ct);
         Assert.Equal("Файл слишком большой, максимум 20 МБ", _out.Last.Text);
         await _dialog.DocumentAsync(User, new IncomingDocument("фото.jpg", 100, "image/jpeg", null, _ => throw new InvalidOperationException()), _ct);
-        Assert.Equal("Нужен файл в формате PDF", _out.Last.Text);
+        Assert.Equal("Нужен файл в формате PDF или ноутбук .ipynb", _out.Last.Text);
     }
 
     [Fact]

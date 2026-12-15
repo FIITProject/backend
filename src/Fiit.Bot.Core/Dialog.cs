@@ -22,7 +22,7 @@ public class Dialog(IBotApi api, IChatOutput output, IChatStateStore states, ILo
 
     private const string HelpText =
         "/tasks — мои задания\n/start — приветствие или запись по ссылке-приглашению\n/help — справка\n" +
-        "Чтобы сдать ДЗ, откройте его в «Мои задания» и нажмите «Сдать», затем пришлите один PDF-файл.";
+        "Чтобы сдать ДЗ, откройте его в «Мои задания» и нажмите «Сдать», затем пришлите один файл: PDF или ноутбук .ipynb (из Colab: «Файл → Скачать → Скачать .ipynb»).";
 
     private readonly ILogger _log = log ?? NullLogger<Dialog>.Instance;
 
@@ -125,7 +125,7 @@ public class Dialog(IBotApi api, IChatOutput output, IChatStateStore states, ILo
                     return;
                 default:
                     await SendAsync(user, state.Step == Step.WaitingPdf
-                        ? BotMessage.Row("Пришлите один PDF-файл с решением или нажмите «Отмена»", new Button("Отмена", Callbacks.Cancel))
+                        ? BotMessage.Row($"{AskFileText} или нажмите «Отмена»", new Button("Отмена", Callbacks.Cancel))
                         : BotMessage.Row("Не понял. /tasks — мои задания, /help — справка", TasksButton), ct);
                     return;
             }
@@ -244,9 +244,9 @@ public class Dialog(IBotApi api, IChatOutput output, IChatStateStore states, ILo
             await SayAsync(user, "Файл слишком большой, максимум 20 МБ", ct);
             return;
         }
-        if (!LooksLikePdf(document))
+        if (!IsAcceptedFile(document))
         {
-            await SayAsync(user, "Нужен файл в формате PDF", ct);
+            await SayAsync(user, "Нужен файл в формате PDF или ноутбук .ipynb", ct);
             return;
         }
 
@@ -420,16 +420,16 @@ public class Dialog(IBotApi api, IChatOutput output, IChatStateStore states, ILo
     {
         state.Step = Step.WaitingPdf;
         state.AwaitingPdfFor = homeworkId;
-        return SendAsync(user, BotMessage.Row("Пришлите один PDF-файл с решением", new Button("Отмена", Callbacks.Cancel)), ct);
+        return SendAsync(user, BotMessage.Row(AskFileText, new Button("Отмена", Callbacks.Cancel)), ct);
     }
 
     /// <summary>С-5.3. При ошибке (файл не прошёл проверку) остаёмся в ожидании PDF — студент может прислать исправленный.</summary>
     private async Task SubmitAsync(BotUser user, ChatState state, int homeworkId, IncomingDocument document, CancellationToken ct)
     {
-        // Проверка файла (антивирус, структура PDF) идёт на сервере и может занять несколько секунд — говорим, что происходит
+        // Проверка файла (антивирус, структура PDF или ноутбука) идёт на сервере и может занять несколько секунд — говорим, что происходит
         await SayAsync(user, "Файл получен, проверяю на вирусы…", ct);
         var bytes = await document.Download(ct);
-        var name = string.IsNullOrWhiteSpace(document.FileName) ? "работа.pdf" : document.FileName;
+        var name = string.IsNullOrWhiteSpace(document.FileName) ? IsNotebook(document) ? "работа.ipynb" : "работа.pdf" : document.FileName;
         var response = await api.SubmitAsync(user.Id, homeworkId, bytes, name, ct);
         state.Reset();
         await SendAsync(user, BotMessage.Row(response.Message, TasksButton), ct);
@@ -437,9 +437,17 @@ public class Dialog(IBotApi api, IChatOutput output, IChatStateStore states, ILo
 
     // ── Служебное ─────────────────────────────────────────────────────
 
-    private static bool LooksLikePdf(IncomingDocument d) =>
+    private const string AskFileText = "Пришлите один файл с решением: PDF или ноутбук .ipynb";
+
+    /// <summary>PDF или ноутбук Jupyter — по типу или расширению; содержимое проверит API.</summary>
+    private static bool IsAcceptedFile(IncomingDocument d) =>
         string.Equals(d.MimeType, "application/pdf", StringComparison.OrdinalIgnoreCase)
-        || d.FileName?.EndsWith(".pdf", StringComparison.OrdinalIgnoreCase) == true;
+        || d.FileName?.EndsWith(".pdf", StringComparison.OrdinalIgnoreCase) == true
+        || IsNotebook(d);
+
+    private static bool IsNotebook(IncomingDocument d) =>
+        string.Equals(d.MimeType, "application/x-ipynb+json", StringComparison.OrdinalIgnoreCase)
+        || d.FileName?.EndsWith(".ipynb", StringComparison.OrdinalIgnoreCase) == true;
 
     private static string NotApprovedText(BotStudentDto student) =>
         student.Enrollments.Any(e => e.Status == EnrollmentStatus.Pending) ? "Заявка на рассмотрении у преподавателя" : "Сначала заполните анкету: /start";

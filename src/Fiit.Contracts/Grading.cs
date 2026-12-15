@@ -54,7 +54,8 @@ public record SubmissionDto(
     string FileName,
     long FileSize,
     bool IsLatest,
-    ReviewDto? Review);
+    ReviewDto? Review,
+    bool IsNotebook = false);
 
 /// <summary>
 /// Annotations — JSON-массив пометок в координатах страницы PDF (пункты, начало — левый верхний угол).

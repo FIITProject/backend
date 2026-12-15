@@ -34,16 +34,16 @@ public class ReviewsController(AppDbContext db, Access access, IFileStorage stor
             student.Id, student.FullName, Notifier.CourseName(course), course.IsArchived,
             submissions.Select(s => new SubmissionDto(s.Id, s.Version, s.SubmittedAt, Grading.IsLate(s.SubmittedAt, hw.Deadline),
                 Grading.IsLate(s.SubmittedAt, hw.Deadline) ? s.SubmittedAt - hw.Deadline : null,
-                s.FileName, s.FileSize, s.Version == latestVersion, s.Review is null ? null : ToDto(s.Review, hw))).ToArray(),
+                s.FileName, s.FileSize, s.Version == latestVersion, s.Review is null ? null : ToDto(s.Review, hw), s.IsNotebook)).ToArray(),
             hw.EffectiveMaxScore);
     }
 
-    /// <summary>П-9.12: оригинальный PDF студента.</summary>
+    /// <summary>П-9.12: оригинальный файл студента (PDF или .ipynb).</summary>
     [HttpGet("api/submissions/{id:int}/file")]
     public async Task<FileContentResult> File(int id, CancellationToken ct)
     {
         var (submission, _, _) = await SubmissionAsync(id, ct);
-        return File(await storage.GetAsync(submission.FileKey, ct), "application/pdf", submission.FileName);
+        return File(await storage.GetAsync(submission.FileKey, ct), submission.ContentType, submission.FileName);
     }
 
     /// <summary>PDF с впечатанными пометками, который ушёл студенту.</summary>
@@ -113,7 +113,10 @@ public class ReviewsController(AppDbContext db, Access access, IFileStorage stor
         return ToDto(review, hw);
     }
 
-    /// <summary>П-9.7, П-9.8: впечатать пометки в PDF и отправить студенту оценку, комментарий и файл. Повторная отправка — «Проверка обновлена».</summary>
+    /// <summary>
+    /// П-9.7, П-9.8: впечатать пометки в PDF и отправить студенту оценку, комментарий и файл. Повторная отправка — «Проверка обновлена».
+    /// Ноутбук (.ipynb) пометок не несёт — студенту уходят только оценка и комментарий, без файла.
+    /// </summary>
     [HttpPost("api/submissions/{id:int}/review/send")]
     public async Task<ReviewDto> Send(int id, CancellationToken ct)
     {
@@ -121,19 +124,23 @@ public class ReviewsController(AppDbContext db, Access access, IFileStorage stor
         await RequireLatestAsync(submission, ct);
         var review = submission.Review ?? throw ApiException.BadRequest("Сначала сохраните проверку");
 
-        byte[] annotated;
-        try
+        string? key = null;
+        if (!submission.IsNotebook)
         {
-            var original = await storage.GetAsync(submission.FileKey, ct);
-            annotated = PdfAnnotator.Apply(original, PdfAnnotator.Parse(review.Annotations) ?? []);
-        }
-        catch (Exception e) when (e is not OperationCanceledException)
-        {
-            throw ApiException.Conflict("Не удалось впечатать пометки в этот PDF (файл повреждён или защищён)");
-        }
+            byte[] annotated;
+            try
+            {
+                var original = await storage.GetAsync(submission.FileKey, ct);
+                annotated = PdfAnnotator.Apply(original, PdfAnnotator.Parse(review.Annotations) ?? []);
+            }
+            catch (Exception e) when (e is not OperationCanceledException)
+            {
+                throw ApiException.Conflict("Не удалось впечатать пометки в этот PDF (файл повреждён или защищён)");
+            }
 
-        var key = $"reviews/{submission.Id}/{Guid.NewGuid():N}.pdf";
-        await storage.PutAsync(key, annotated, "application/pdf", ct);
+            key = $"reviews/{submission.Id}/{Guid.NewGuid():N}.pdf";
+            await storage.PutAsync(key, annotated, "application/pdf", ct);
+        }
 
         var updated = review.IsSent;
         var subtaskResults = hw.Subtasks.OrderBy(s => s.Order)

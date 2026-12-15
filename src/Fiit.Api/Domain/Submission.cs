@@ -1,6 +1,6 @@
 namespace Fiit.Api.Domain;
 
-/// <summary>Версия сдачи ДЗ студентом (один PDF). Опоздание не хранится — сравнивается с текущим дедлайном ДЗ.</summary>
+/// <summary>Версия сдачи ДЗ студентом (один PDF или ноутбук .ipynb). Опоздание не хранится — сравнивается с текущим дедлайном ДЗ.</summary>
 public class Submission
 {
     public int Id { get; set; }
@@ -14,6 +14,10 @@ public class Submission
     public long FileSize { get; set; }
     public DateTimeOffset SubmittedAt { get; set; }
     public Review? Review { get; set; }
+
+    /// <summary>Ноутбук Jupyter: тип виден по расширению ключа в хранилище, отдельной колонки нет.</summary>
+    public bool IsNotebook => FileKey.EndsWith(".ipynb", StringComparison.Ordinal);
+    public string ContentType => IsNotebook ? "application/x-ipynb+json" : "application/pdf";
 }
 
 /// <summary>

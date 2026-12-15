@@ -60,7 +60,9 @@ public class BotApiClient(HttpClient http, Func<string> botKey) : IBotApi
     {
         var content = new MultipartFormDataContent();
         var file = new ByteArrayContent(pdf);
-        file.Headers.ContentType = new MediaTypeHeaderValue("application/pdf");
+        // Тип по имени — для логов и прокси; сервер всё равно определяет формат по содержимому
+        file.Headers.ContentType = new MediaTypeHeaderValue(
+            fileName.EndsWith(".ipynb", StringComparison.OrdinalIgnoreCase) ? "application/x-ipynb+json" : "application/pdf");
         content.Add(file, "file", fileName);
         return SendAsync<BotSubmitResponse>(HttpMethod.Post, $"api/bot/students/{tgId}/homeworks/{homeworkId}/submissions", content, ct);
     }
