@@ -75,6 +75,8 @@ export interface ReviewContextDto {
 export interface SubmissionDto {
   id: number; version: number; submittedAt: string; isLate: boolean; lateBy: string | null; fileName: string; fileSize: number;
   isLatest: boolean; review: ReviewDto | null;
+  /** Ноутбук Jupyter (.ipynb): показывается только для чтения, без пометок; студенту уходят оценка и комментарий. */
+  isNotebook: boolean;
 }
 export interface ReviewDto {
   annotations: string; comment: string | null; subtaskScores: SubtaskScoreDto[]; totalOverride: number | null; total: number | null;

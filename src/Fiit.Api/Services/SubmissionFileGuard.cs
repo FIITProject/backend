@@ -2,7 +2,10 @@ using Fiit.Contracts;
 
 namespace Fiit.Api.Services;
 
-/// <summary>Пускает в хранилище только безопасный PDF (С-5.2): разбор и поиск активного содержимого, затем антивирус. Текст ошибки бот показывает студенту как есть.</summary>
+/// <summary>
+/// Пускает в хранилище только безопасный файл (С-5.2): PDF — разбор и поиск активного содержимого, ноутбук — разбор JSON; затем антивирус.
+/// Текст ошибки бот показывает студенту как есть.
+/// </summary>
 public class SubmissionFileGuard(IMalwareScanner scanner, ILogger<SubmissionFileGuard> log)
 {
     public async Task EnsureSafeAsync(byte[] pdf, string context, CancellationToken ct)
@@ -23,11 +26,27 @@ public class SubmissionFileGuard(IMalwareScanner scanner, ILogger<SubmissionFile
                     "Сохраните работу заново через «Печать → Сохранить как PDF» и пришлите снова",
                     ErrorCodes.PdfUnsafe);
         }
+        await ScanAsync(pdf, context, ct);
+    }
 
+    public async Task EnsureSafeNotebookAsync(byte[] notebook, string context, CancellationToken ct)
+    {
+        if (NotebookSafety.Problem(notebook) is { } problem)
+        {
+            log.LogInformation("Rejected notebook: {Problem} ({Context})", problem, context);
+            throw ApiException.BadRequest(
+                "Файл не открывается как ноутбук Jupyter. Скачайте его заново (в Colab: «Файл → Скачать → Скачать .ipynb») и пришлите снова",
+                ErrorCodes.InvalidNotebook);
+        }
+        await ScanAsync(notebook, context, ct);
+    }
+
+    private async Task ScanAsync(byte[] file, string context, CancellationToken ct)
+    {
         ScanResult scan;
         try
         {
-            scan = await scanner.ScanAsync(pdf, ct);
+            scan = await scanner.ScanAsync(file, ct);
         }
         catch (MalwareScanUnavailableException e)
         {
@@ -36,7 +55,7 @@ public class SubmissionFileGuard(IMalwareScanner scanner, ILogger<SubmissionFile
         }
         if (!scan.Clean)
         {
-            log.LogWarning("Rejected infected PDF: {Threat} ({Context})", scan.Threat, context);
+            log.LogWarning("Rejected infected file: {Threat} ({Context})", scan.Threat, context);
             throw ApiException.BadRequest("Файл не прошёл антивирусную проверку, такой файл сдать нельзя", ErrorCodes.PdfInfected);
         }
     }

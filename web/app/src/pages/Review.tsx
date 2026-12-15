@@ -10,6 +10,7 @@ import { PageStyle } from '../ui/PageStyle';
 import { Alert, errorText, Loading, Modal, useToast } from '../ui/ui';
 import { PdfReviewer, type Tool, type ToolOptions } from './review/pdfReviewer';
 import reviewCss from './review/review.css?inline';
+import { type Notebook, NotebookView, parseNotebook } from './review/NotebookView';
 import { fmtScore, ScoreDial } from './review/ScoreDial';
 import { parseTitle } from './tasks/taskCommon';
 
@@ -377,7 +378,7 @@ function Workspace({ ctx, keepVersion, nav, onReload }: {
         )} />
 
       <div className="stacked row flex-1 items-stretch gap-20 p-20-24-24 review-main">
-        {!sentView && (
+        {!sentView && !sub.isNotebook && (
           <div className="glass w-76 flex-none d-flex flex-col items-center gap-10 p-16-0 rounded-26 review-tools" id="toolbar">
             {([
               ['text', 'Текст', <path key="t" d="M5 6h14M12 6v13M9 19h6" />],
@@ -399,19 +400,21 @@ function Workspace({ ctx, keepVersion, nav, onReload }: {
         )}
 
         <div className="flex-1 d-flex flex-col items-center gap-14 review-center">
-          <div className="bg-surface w-full max-w-580 flex-1 p-40 rounded-18 bg-surface--x1 work-paper-box">
-            <PdfPane key={sub.id} sub={sub} readOnly={readOnly || sentView} tool={toolOptions} viewer={viewer}
-              onChange={json => { annotations.current = json; changed(); }}
-              onHistory={() => {}}
-              onScale={setScale} />
+          <div className={`bg-surface w-full max-w-580 flex-1 p-40 rounded-18 bg-surface--x1 work-paper-box${sub.isNotebook ? ' work-paper-box--notebook' : ''}`}>
+            {sub.isNotebook ? <NotebookPane key={sub.id} sub={sub} /> : (
+              <PdfPane key={sub.id} sub={sub} readOnly={readOnly || sentView} tool={toolOptions} viewer={viewer}
+                onChange={json => { annotations.current = json; changed(); }}
+                onHistory={() => {}}
+                onScale={setScale} />
+            )}
           </div>
-          <div className="glass row p-6-12 rounded-16">
+          {!sub.isNotebook && <div className="glass row p-6-12 rounded-16">
             <button aria-label="Уменьшить масштаб" className="btn-outline h-36 border-0" onClick={() => viewer.current?.zoom(0.8)} type="button">−</button>
             <button className="link-btn" onClick={() => viewer.current?.fitWidth()} title="По ширине" type="button">
               <b>{scale === null ? '—' : `${Math.round(scale * 100)}%`}</b>
             </button>
             <button aria-label="Увеличить масштаб" className="btn-outline h-36 border-0" onClick={() => viewer.current?.zoom(1.25)} type="button">+</button>
-          </div>
+          </div>}
         </div>
 
         {!sentView && (
@@ -476,8 +479,11 @@ function Workspace({ ctx, keepVersion, nav, onReload }: {
             )}
             <div className="row fs-13">
               <button className="link-btn" onClick={() => download('original')} type="button">Скачать оригинал</button>
-              {review?.sentAt && <button className="link-btn" onClick={() => download('reviewed')} type="button">Скачать отправленный PDF</button>}
+              {review?.sentAt && !sub.isNotebook && <button className="link-btn" onClick={() => download('reviewed')} type="button">Скачать отправленный PDF</button>}
             </div>
+            {sub.isNotebook && (
+              <div className="text-muted fs-12">Ноутбук .ipynb: пометки на нём не ставятся, студенту уйдут оценка и комментарий</div>
+            )}
           </aside>
         )}
       </div>
@@ -535,6 +541,24 @@ function Header({ ctx, nav, navigate, sub, submissions, onVersion, right, after 
       </div>
     </div>
   );
+}
+
+// ── Ноутбук .ipynb выбранной версии — только просмотр ─────────────────
+
+function NotebookPane({ sub }: { sub: SubmissionDto }) {
+  const [notebook, setNotebook] = useState<Notebook | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  useEffect(() => {
+    let alive = true;
+    api.submissionFile(sub.id)
+      .then(f => f.blob.text())
+      .then(text => { if (alive) setNotebook(parseNotebook(text)); })
+      .catch(e => { if (alive) setError(errorText(e)); });
+    return () => { alive = false; };
+  }, [sub.id]);
+  if (error) return <Alert>Не удалось открыть ноутбук: {error}</Alert>;
+  if (!notebook) return <Loading />;
+  return <NotebookView notebook={notebook} />;
 }
 
 // ── PDF выбранной версии со слоем пометок ─────────────────────────────

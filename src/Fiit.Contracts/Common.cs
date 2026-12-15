@@ -31,6 +31,8 @@ public static class ErrorCodes
     public const string CourseArchived = "course_archived";
     public const string NotPdf = "not_pdf";
     public const string FileTooLarge = "file_too_large";
+    /// <summary>Файл .ipynb не разбирается как ноутбук Jupyter (nbformat 4+).</summary>
+    public const string InvalidNotebook = "invalid_notebook";
     public const string PdfEncrypted = "pdf_encrypted";
     public const string PdfTooManyPages = "pdf_too_many_pages";
     /// <summary>Активное содержимое: скрипты, вложения, запуск программ.</summary>

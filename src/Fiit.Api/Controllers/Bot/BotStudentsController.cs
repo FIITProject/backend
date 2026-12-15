@@ -194,7 +194,10 @@ public class BotStudentsController(AppDbContext db, StudentFactsLoader factsLoad
             result);
     }
 
-    /// <summary>С-5: сдать PDF (до 20 МБ). Файл проверяется до сохранения (<see cref="SubmissionFileGuard"/>). Каждая сдача — новая версия; после дедлайна тоже можно.</summary>
+    /// <summary>
+    /// С-5: сдать PDF или ноутбук .ipynb (до 20 МБ). Файл проверяется до сохранения (<see cref="SubmissionFileGuard"/>).
+    /// Каждая сдача — новая версия; после дедлайна тоже можно.
+    /// </summary>
     [HttpPost("students/{telegramUserId:long}/homeworks/{homeworkId:int}/submissions")]
     [RequestSizeLimit(Limits.MaxPdfBytes + 1024 * 1024)]
     public async Task<BotSubmitResponse> Submit(long telegramUserId, int homeworkId, IFormFile file, CancellationToken ct)
@@ -209,17 +212,31 @@ public class BotStudentsController(AppDbContext db, StudentFactsLoader factsLoad
         using var ms = new MemoryStream();
         await file.CopyToAsync(ms, ct);
         var bytes = ms.ToArray();
-        if (bytes.Length < 5 || !bytes.AsSpan(0, 5).SequenceEqual("%PDF-"u8))
-            throw ApiException.BadRequest("Нужен файл в формате PDF", ErrorCodes.NotPdf);
-        await fileGuard.EnsureSafeAsync(bytes, $"student {student.Id}, homework {homeworkId}", ct);
+        var context = $"student {student.Id}, homework {homeworkId}";
+        var fileName = Path.GetFileName(file.FileName);
+        string extension, contentType;
+        if (bytes.Length >= 5 && bytes.AsSpan(0, 5).SequenceEqual("%PDF-"u8))
+        {
+            await fileGuard.EnsureSafeAsync(bytes, context, ct);
+            (extension, contentType) = (".pdf", "application/pdf");
+        }
+        else if (NotebookSafety.LooksLikeNotebook(bytes, fileName))
+        {
+            await fileGuard.EnsureSafeNotebookAsync(bytes, context, ct);
+            (extension, contentType) = (NotebookSafety.Extension, NotebookSafety.ContentType);
+        }
+        else
+            throw ApiException.BadRequest("Нужен файл в формате PDF или ноутбук .ipynb", ErrorCodes.NotPdf);
 
-        var key = $"submissions/{homeworkId}/{student.Id}/{Guid.NewGuid():N}.pdf";
-        await storage.PutAsync(key, bytes, "application/pdf", ct);
+        var key = $"submissions/{homeworkId}/{student.Id}/{Guid.NewGuid():N}{extension}";
+        await storage.PutAsync(key, bytes, contentType, ct);
 
         var now = time.GetUtcNow();
-        var fileName = Path.GetFileName(file.FileName);
+        // Расширение в имени — по фактическому типу: преподаватель скачает файл, который откроется правильной программой
         if (string.IsNullOrWhiteSpace(fileName) || fileName.Length > 300)
-            fileName = "работа.pdf";
+            fileName = "работа" + extension;
+        else if (!fileName.EndsWith(extension, StringComparison.OrdinalIgnoreCase))
+            fileName = Path.GetFileNameWithoutExtension(fileName) is { Length: > 0 and <= 290 } stem ? stem + extension : "работа" + extension;
 
         // Номер версии под уникальным индексом: при гонке двух сдач повторяем с новым номером
         for (var attempt = 0; ; attempt++)
