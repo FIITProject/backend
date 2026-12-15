@@ -10,6 +10,7 @@ interface Session {
   /** true, пока проверяем сохранённый токен при старте. */
   checking: boolean;
   login: (login: string, password: string) => Promise<MeResponse>;
+  register: (fullName: string, login: string, password: string) => Promise<MeResponse>;
   changePassword: (oldPassword: string, newPassword: string) => Promise<void>;
   logout: () => void;
 }
@@ -40,13 +41,21 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     return profile;
   }, []);
 
+  const register = useCallback(async (fullName: string, login: string, password: string) => {
+    const r = await api.register(fullName, login, password);
+    auth.set(r.token);
+    const profile = await api.me();
+    setMe(profile);
+    return profile;
+  }, []);
+
   const changePassword = useCallback(async (oldPassword: string, newPassword: string) => {
     const r = await api.changePassword(oldPassword, newPassword);
     auth.set(r.token);
     setMe(await api.me());
   }, []);
 
-  return <SessionContext.Provider value={{ me, checking, login, changePassword, logout }}>{children}</SessionContext.Provider>;
+  return <SessionContext.Provider value={{ me, checking, login, register, changePassword, logout }}>{children}</SessionContext.Provider>;
 }
 
 export const useSession = () => useContext(SessionContext);

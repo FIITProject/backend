@@ -76,7 +76,9 @@ public class AuthTests(ApiFactory factory)
         var (other, _, _) = await factory.TeacherAsync();
         Assert.Equal(HttpStatusCode.Forbidden, (await other.PostAsync($"/api/teachers/{created.TeacherId}/disable", null)).StatusCode);
 
-        var reset = await other.PostAsync($"/api/teachers/{created.TeacherId}/reset-password", null).Ok<TempPasswordResponse>();
+        // Сбросить пароль, как и отключить, может только тот, кто завёл аккаунт: иначе любой зарегистрировавшийся (П-1.6) захватил бы чужой
+        Assert.Equal(HttpStatusCode.Forbidden, (await other.PostAsync($"/api/teachers/{created.TeacherId}/reset-password", null)).StatusCode);
+        var reset = await admin.PostAsync($"/api/teachers/{created.TeacherId}/reset-password", null).Ok<TempPasswordResponse>();
         Assert.Equal(HttpStatusCode.Unauthorized, (await colleague.GetAsync("/api/me")).StatusCode);
 
         colleague = await LoggedInAsync(login, reset.TempPassword, "pass-word-456");
@@ -86,6 +88,59 @@ public class AuthTests(ApiFactory factory)
 
         var list = await admin.Get<TeacherDto[]>("/api/teachers");
         Assert.True(list.Single(t => t.Id == created.TeacherId).IsDisabled);
+    }
+
+    /// <summary>П-1.6: регистрация сразу со своим паролем, без смены; логин уникален без учёта регистра.</summary>
+    [Fact]
+    public async Task Teacher_registers_and_works_right_away()
+    {
+        var login = $"Self{ApiFactory.Next()}";
+        var anonymous = factory.CreateClient();
+        var auth = await anonymous.Post("/api/auth/register", new RegisterRequest("  Сидорова   Мария ", login, "my-password-1")).Ok<LoginResponse>();
+        Assert.False(auth.MustChangePassword);
+
+        var client = factory.CreateClient();
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", auth.Token);
+        var me = await client.Get<MeResponse>("/api/me");
+        Assert.Equal(("Сидорова Мария", login), (me.FullName, me.Login));
+        Assert.Empty(await client.Get<CourseDto[]>("/api/courses"));
+
+        var again = await anonymous.Post("/api/auth/register", new RegisterRequest("Другой", login.ToLower(), "my-password-2"));
+        Assert.Equal(HttpStatusCode.Conflict, again.StatusCode);
+        await factory.CreateClient().Post("/api/auth/login", new LoginRequest(login, "my-password-1")).Ok<LoginResponse>();
+    }
+
+    [Theory]
+    [InlineData("", "ab-ok", "password1", "Укажите ФИО")]
+    [InlineData("Иван", "ab", "password1", "Логин")]
+    [InlineData("Иван", "иван", "password1", "Логин")]
+    [InlineData("Иван", "has space", "password1", "Логин")]
+    [InlineData("Иван", "ivan.ok@urfu.ru", "short", "Пароль")]
+    public async Task Registration_validates_input(string fullName, string login, string password, string error)
+    {
+        var response = await factory.CreateClient().Post("/api/auth/register", new RegisterRequest(fullName, login, password));
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        Assert.Contains(error, await response.Content.ReadAsStringAsync());
+    }
+
+    /// <summary>Список преподавателей — только знакомые; чужого находят по точному логину.</summary>
+    [Fact]
+    public async Task Teacher_list_shows_only_colleagues_and_lookup_finds_others()
+    {
+        var (lead, _, _) = await factory.TeacherAsync();
+        var (stranger, strangerId, strangerLogin) = await factory.TeacherAsync();
+        Assert.DoesNotContain(await lead.Get<TeacherDto[]>("/api/teachers"), t => t.Id == strangerId);
+
+        var found = await lead.Get<TeacherDto>($"/api/teachers/lookup?login=@{strangerLogin.ToUpper()}");
+        Assert.Equal(strangerId, found.Id);
+        Assert.Equal(HttpStatusCode.NotFound, (await lead.GetAsync("/api/teachers/lookup?login=nobody-here")).StatusCode);
+
+        var subject = await Scenario.SubjectAsync(lead);
+        var course = await Scenario.CourseAsync(lead, subject.Id);
+        await lead.PostAsync($"/api/courses/{course.Id}/access/{strangerId}", null).Ok();
+        Assert.Contains(await lead.Get<TeacherDto[]>("/api/teachers"), t => t.Id == strangerId);
+        Assert.Equal(HttpStatusCode.Forbidden, (await lead.PostAsync($"/api/teachers/{strangerId}/reset-password", null)).StatusCode);
+        _ = stranger;
     }
 
     private async Task<HttpClient> LoggedInAsync(string login, string tempPassword, string newPassword)

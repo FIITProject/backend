@@ -142,6 +142,9 @@ public class Dialog(IBotApi api, IChatOutput output, IChatStateStore states, ILo
             case [Callbacks.TasksKey]:
                 await RequireApprovedAsync(user, ct, () => ShowTasksAsync(user, ct));
                 return;
+            case [Callbacks.TasksKey, var f] when Enum.TryParse<TaskFilter>(f, out var filter) && Enum.IsDefined(filter):
+                await RequireApprovedAsync(user, ct, () => ShowTasksAsync(user, ct, filter));
+                return;
             case [Callbacks.HomeworkKey, var id] when int.TryParse(id, out var hwId):
                 await RequireApprovedAsync(user, ct, () => ShowCardAsync(user, hwId, ct));
                 return;
@@ -372,7 +375,11 @@ public class Dialog(IBotApi api, IChatOutput output, IChatStateStore states, ILo
 
     private static Button TasksButton => new(MyTasks, Callbacks.Tasks);
 
-    private async Task ShowTasksAsync(BotUser user, CancellationToken ct)
+    /// <summary>
+    /// С-2.1: список заданий с фильтром — «К сдаче» (не сдано, в т. ч. просрочено), «Сданные» (на проверке и проверенные)
+    /// и «Завершённые» (архивные курсы). По умолчанию — «К сдаче»: при большом числе ДЗ студенту нужны прежде всего они.
+    /// </summary>
+    private async Task ShowTasksAsync(BotUser user, CancellationToken ct, TaskFilter filter = TaskFilter.Todo)
     {
         var tasks = await api.HomeworksAsync(user.Id, ct);
         if (tasks.Active.Length == 0 && tasks.Finished.Length == 0)
@@ -381,14 +388,44 @@ public class Dialog(IBotApi api, IChatOutput output, IChatStateStore states, ILo
             return;
         }
 
+        static bool IsTodo(BotHomeworkListItem t) => t.Status is BotHomeworkStatus.NotSubmitted or BotHomeworkStatus.Overdue;
+        var todo = tasks.Active.Where(IsTodo).OrderBy(t => t.Deadline).ToArray();
+        var done = tasks.Active.Where(t => !IsTodo(t)).OrderByDescending(t => t.Deadline).ToArray();
+        var shown = filter switch
+        {
+            TaskFilter.Done => done,
+            TaskFilter.Finished => tasks.Finished,
+            _ => todo,
+        };
+
         static string Line(BotHomeworkListItem t) =>
             $"{t.Title} — до {Format.Dt(t.Deadline)} — {(t.Status == BotHomeworkStatus.Reviewed ? $"проверено: {(t.Score is null ? "без оценки" : Format.Score(t.Score))}" : Format.Status(t.Status))}";
 
-        var text = string.Join("\n\n", tasks.Active.GroupBy(t => t.SubjectName).Select(g => $"{g.Key}:\n" + string.Join("\n", g.Select(t => "• " + Line(t)))));
-        if (tasks.Finished.Length > 0)
-            text += (text.Length > 0 ? "\n\n" : "") + "Завершённые:\n" + string.Join("\n", tasks.Finished.Select(t => $"• {t.SubjectName}: {Line(t)}"));
-        var buttons = tasks.Active.Concat(tasks.Finished).Take(MaxListButtons).Select(t => new Button(t.Title, Callbacks.Homework(t.Id)));
-        await SendAsync(user, BotMessage.Column(text, buttons), ct);
+        var title = filter switch
+        {
+            TaskFilter.Done => "Сданные",
+            TaskFilter.Finished => "Завершённые",
+            _ => "К сдаче",
+        };
+        var text = shown.Length == 0
+            ? filter switch
+            {
+                TaskFilter.Done => "Сданных заданий пока нет",
+                TaskFilter.Finished => "Завершённых курсов нет",
+                _ => "Всё сдано — несданных заданий нет",
+            }
+            : $"{title}:\n\n" + string.Join("\n\n", shown.GroupBy(t => t.SubjectName).Select(g => $"{g.Key}:\n" + string.Join("\n", g.Select(t => "• " + Line(t)))));
+
+        // Кнопки фильтра — одним рядом сверху, текущий отмечен точкой; пустой «Завершённые» не показываем
+        Button Tab(TaskFilter f, string label, int count) =>
+            new((f == filter ? "• " : "") + $"{label} ({count})", Callbacks.TasksFiltered(f));
+        IReadOnlyList<Button> tabs = tasks.Finished.Length > 0
+            ? [Tab(TaskFilter.Todo, "К сдаче", todo.Length), Tab(TaskFilter.Done, "Сданные", done.Length), Tab(TaskFilter.Finished, "Завершённые", tasks.Finished.Length)]
+            : [Tab(TaskFilter.Todo, "К сдаче", todo.Length), Tab(TaskFilter.Done, "Сданные", done.Length)];
+        var rows = new List<IReadOnlyList<Button>> { tabs };
+        rows.AddRange(shown.Take(MaxListButtons).Select(t => (IReadOnlyList<Button>)[new Button(
+            filter == TaskFilter.Finished ? $"{t.SubjectName}: {t.Title}" : t.Title, Callbacks.Homework(t.Id))]));
+        await SendAsync(user, new BotMessage(text, rows), ct);
     }
 
     private async Task ShowCardAsync(BotUser user, int homeworkId, CancellationToken ct)
@@ -484,6 +521,14 @@ public class Dialog(IBotApi api, IChatOutput output, IChatStateStore states, ILo
     }
 }
 
+/// <summary>Фильтр списка заданий (С-2.1).</summary>
+public enum TaskFilter
+{
+    Todo,
+    Done,
+    Finished,
+}
+
 /// <summary>Команды кнопок. Короткие — callback_data в Telegram ограничен 64 байтами.</summary>
 public static class Callbacks
 {
@@ -510,6 +555,7 @@ public static class Callbacks
     public const string Apply = ApplyKey;
     public const string Refill = RefillKey;
 
+    public static string TasksFiltered(TaskFilter filter) => $"{TasksKey}:{filter}";
     public static string Homework(int id) => $"{HomeworkKey}:{id}";
     public static string Submit(int id) => $"{SubmitKey}:{id}";
     public static string Attach(int id) => $"{AttachKey}:{id}";
